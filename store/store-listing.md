@@ -11,6 +11,8 @@ HQR Metadata Mover
 Move your Salesforce changes from one org to another: find what changed, package it, validate, deploy, and roll back if you need to. Free, and it runs on your own PC.
 
 ## Description
+Free Salesforce deployment tool for Windows: move metadata between orgs, validate, deploy and roll back.
+
 Change Sets miss things. HQR Metadata Mover finds them.
 
 HQR Metadata Mover moves metadata between your Salesforce orgs, from a developer sandbox to INT, UAT and production. Scan two orgs to see what you changed, build a package, validate it, deploy it, and roll it back if something goes wrong. It finds the pieces an Experience Cloud site needs, so a whole site moves in one click.
@@ -52,15 +54,21 @@ Matches site usernames between sandboxes and production
 Templates for changes you make often
 Extra confirmation for production orgs
 Private: no accounts, ads or tracking
+Salesforce deployment tool for admins, developers and consultants
+Works with the Salesforce CLI you already use
 
-## Search terms  (up to 7)
-salesforce
-deployment
-metadata
-change sets
-sandbox
-experience cloud
-devops
+## Search terms  (Partner Center calls this field Keywords: up to 7, each up to 40 characters, and no more than 21 words in total, counting repeats)
+salesforce deployment tool
+salesforce metadata deploy
+salesforce cli deploy
+change set alternative
+salesforce sandbox deploy
+experience cloud site deploy
+salesforce devops
+
+Keep these as phrases people would type into Store search. Don't add other apps' names; Store policy bars
+using other products' titles in search terms. The Store shows the first line of the Description on the
+search result card, so that line must say "Salesforce".
 
 ## Category
 Developer tools  (subcategory: none required)
