@@ -662,7 +662,7 @@ async function demoApi(path, b = {}, as) {
   switch (path) {
     case '/api/health':
       if (!store.get('source', '')) { store.set('source', DEMO_ORGS[0].username); store.set('target', DEMO_ORGS[1].username); }
-      return { sf: true, sfVersion: '@salesforce/cli/2.156.8 win32-x64 node-v24.22.1', dataDir: 'C:\\Users\\you\\Documents\\HQR Metadata Mover', version: '1.0.0' };
+      return { sf: true, sfVersion: '@salesforce/cli/2.156.8 win32-x64 node-v24.22.1', dataDir: 'C:\\Users\\you\\Documents\\HQR Metadata Mover', version: '1.0.1' };
     case '/api/orgs':
       return demoSf({ nonScratchOrgs: DEMO_ORGS.map(o => ({ alias: o.alias, username: o.username, instanceUrl: o.instanceUrl, connectedStatus: 'Connected' })) });
     case '/api/orginfo': {

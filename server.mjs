@@ -17,7 +17,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const AppName = 'HQR Metadata Mover';
-const Version = '1.0.0';
+const Version = '1.0.1';
 const IS_WIN = process.platform === 'win32';
 const IS_MAC = process.platform === 'darwin';
 const Root = path.dirname(fileURLToPath(import.meta.url));
