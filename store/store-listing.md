@@ -37,8 +37,12 @@ Requires the free Salesforce CLI from Salesforce. The app shows the download lin
 
 Free from House of Quintanilla-Reese LLC. Not affiliated with or endorsed by Salesforce, Inc. Salesforce is a trademark of Salesforce, Inc.
 
-## What's new in this version
-First Microsoft Store release.
+## What's new in this version  (Partner Center limit: 1,500 characters)
+• Experience Cloud sites: each site button now tells LWR sites from Aura sites and adds only the bundle that site uses. It also adds the site's generated static resource, and after a build it warns you if one is missing.
+• Choose Tests: with Run specified tests, pick from the target org's own test classes. Tests for the Apex in your package are suggested for you.
+• After a validation passes, Quick Deploy (or Deploy) is highlighted as the next step, and the collapsed Validate & Deploy step shows the result.
+• A simpler list of metadata types: groups in rows, a new UI group, the names Lightning Page and Page Layout, and one checkbox for all Experience Cloud site types.
+• Smaller fixes and improvements.
 
 ## Product features  (up to 20, one per line)
 Compare two Salesforce orgs and see what changed
