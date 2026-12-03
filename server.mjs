@@ -3,9 +3,10 @@
   HQR Metadata Mover - local server (macOS, Linux and Windows). House of Quintanilla-Reese LLC - MIT License
   Same API as server.ps1, written for Node.js 18 or newer with no dependencies.
   Wraps the Salesforce CLI (sf) and serves the UI at http://127.0.0.1:<port>/ (this computer only).
-    node server.mjs [--port 8770] [--no-browser] [--data-dir <folder>] [--idle-minutes 10]
+    node server.mjs [--port 8770] [--no-browser] [--data-dir <folder>] [--idle-minutes 10] [--demo]
   It opens in its own Chrome or Edge app window when one is installed, and stops by itself once no
-  window has been open for --idle-minutes.
+  window has been open for --idle-minutes. --demo always opens the page's demo mode: sample orgs and data,
+  and nothing is sent to Salesforce.
 */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -29,6 +30,7 @@ function argVal(name, dflt) {
 }
 let Port = parseInt(argVal('--port', '8770'), 10) || 8770;
 const NoBrowser = argv.includes('--no-browser');
+const Demo = argv.includes('--demo');
 const IdleMinutes = parseInt(argVal('--idle-minutes', '10'), 10) || 10;
 let DataDir = argVal('--data-dir', '');
 if (!DataDir) {
@@ -234,6 +236,34 @@ function getPackageZip(name) {
   return walk(dir).find((f) => f.toLowerCase().endsWith('.zip')) || null;
 }
 
+// A CustomSite's serverIsDown names a static resource (for Experience sites, a generated ..._sf_default_cdn_... copy).
+// When the retrieved package doesn't carry it, the deploy fails on the CustomSite and on everything that depends on
+// it (Network, branding, menus, site config). Returns the resources a site needs that the package lacks.
+function findMissingSiteResources(contentsDir) {
+  const files = walk(contentsDir);
+  const have = new Set(files.filter((f) => path.basename(path.dirname(f)) === 'staticresources')
+    .map((f) => path.basename(f).replace(/\.resource(-meta\.xml)?$/i, '').toLowerCase()));
+  const missing = [];
+  for (const f of files.filter((x) => x.endsWith('.site') && path.basename(path.dirname(x)) === 'sites')) {
+    const m = /<serverIsDown>([^<]+)<\/serverIsDown>/.exec(readText(f));
+    const res = m ? m[1].trim() : '';
+    if (res && !have.has(res.toLowerCase())) missing.push({ site: path.basename(f, '.site'), resource: res });
+  }
+  return missing;
+}
+
+// For the Choose Tests picker. A class is a test class when it has testMethod or two or more @isTest (the class and at
+// least one method). A lone @isTest marks a test helper, such as a data factory, which has no tests to run.
+function isTestClass(body) {
+  const b = String(body || '');
+  return /\btestmethod\b/i.test(b) || (b.match(/@istest\b/gi) || []).length >= 2;
+}
+// Which of the package's other Apex classes and triggers a test's code mentions (Apex names ignore case).
+function testMentions(body, names, self) {
+  const b = String(body || '');
+  return names.filter((n) => n.toLowerCase() !== self.toLowerCase() && new RegExp('\\b' + n + '\\b', 'i').test(b));
+}
+
 // Returns what to deploy for a package: its zip, or a fixed-up copy when it has a CustomSite whose site admin or
 // guest record owner is a username that doesn't exist in the target (sandbox usernames differ per org). Those are
 // mapped to the same user in the target where one exists, otherwise to the target's connected user.
@@ -403,6 +433,8 @@ async function handleRequest(req, res) {
   const host = String(req.headers.host || '');
   if (host !== `localhost:${Port}` && host !== `127.0.0.1:${Port}`) { sendResponse(res, 403, 'text/plain', 'Forbidden'); return; }
   if (p === '/' || p === '/index.html') {
+    // --demo: send the page to its demo mode, where it answers every API call itself.
+    if (Demo && !url.searchParams.has('demo')) { res.writeHead(302, { Location: '/?demo', 'Cache-Control': 'no-store' }); res.end(); return; }
     sendResponse(res, 200, 'text/html', readText(path.join(Root, 'index.html')).split('{{TOKEN}}').join(Token));
     return;
   }
@@ -499,10 +531,43 @@ async function handleRequest(req, res) {
       const r = await invokeSf(['project', 'retrieve', 'start', '--manifest', manifest, '--target-metadata-dir', path.join(dir, 'retrieved'),
         '--zip-file-name', 'unpackaged.zip', '--target-org', org, '--wait', '60', '--json'], 3900);
       const zip = getPackageZip(name);
+      let missingResources = [];
       if (zip) {
         try { unzip(zip, path.join(dir, 'contents')); } catch (e) { log('Could not unzip for browsing: ' + e.message); }
+        try { missingResources = findMissingSiteResources(path.join(dir, 'contents')); } catch (e) { log("Could not check the site's static resources: " + e.message); }
       }
-      sendJson(res, { ok: !!zip, zip, dir, raw: r.out, err: r.err });
+      sendJson(res, { ok: !!zip, zip, dir, raw: r.out, err: r.err, missingResources });
+      return;
+    }
+    case '/api/tests': {
+      // The org's own test classes (managed-package tests can't be picked for RunSpecifiedTests), plus the package's
+      // test classes, which may not be in the org yet. Only names and mentions go back to the page, not the code.
+      const org = assertOrg(b.org);
+      const ver = assertVersion(b.apiVersion);
+      const names = (b.names || []).slice(0, 500).map((n) => assertMatch(n, /^\w{1,80}$/, 'class name'));
+      const tests = new Map();
+      let scanned = 0;
+      let next = `/services/data/v${ver}/query?q=` +
+        encodeURIComponent("SELECT Name, Body FROM ApexClass WHERE NamespacePrefix = null AND Status = 'Active' ORDER BY Name");
+      while (next) {
+        const j = await getOrgJson(org, next);
+        for (const c of j.records || []) {
+          scanned++;
+          if (isTestClass(c.Body)) tests.set(c.Name.toLowerCase(), { name: c.Name, inOrg: true, inPackage: false, mentions: testMentions(c.Body, names, c.Name) });
+        }
+        next = j.done ? null : j.nextRecordsUrl;
+      }
+      if (b.pkg) {
+        const dir = path.join(PkgRoot, assertPkgName(b.pkg), 'contents');
+        const files = exists(dir) ? walk(dir).filter((f) => f.endsWith('.cls') && path.basename(path.dirname(f)) === 'classes') : [];
+        for (const f of files) {
+          const body = readText(f);
+          if (!isTestClass(body)) continue;
+          const n = path.basename(f, '.cls');
+          tests.set(n.toLowerCase(), { name: n, inOrg: tests.has(n.toLowerCase()), inPackage: true, mentions: testMentions(body, names, n) });
+        }
+      }
+      sendJson(res, { tests: [...tests.values()].sort((x, y) => x.name.localeCompare(y.name)), scanned });
       return;
     }
     case '/api/deploy': {

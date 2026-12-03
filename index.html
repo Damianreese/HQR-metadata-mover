@@ -86,13 +86,25 @@ label.chk input { margin: 0; }
 .step.collapsed #selCount { display: none; }
 @media (max-width: 760px) { .orgs { grid-template-columns: 1fr; } }
 .badge.dev { background: var(--accent-soft); color: var(--accent); }
+.badge.fail { background: var(--bad-soft); color: var(--bad); }
+.badge.status { font-weight: 600; }
+/* Second choice after the primary button: outlined in the accent color. */
+button.ready { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+/* Kind of Experience site: the word is the signal, the color only helps. */
+.badge.lwr { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.badge.aura { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+.badge.legacy { background: var(--code); color: var(--muted); font-weight: 600; }
+.typegroup .kindkey { margin: -2px 0 6px; line-height: 1.5; }
+.typegroup .h4btns { display: flex; gap: 6px; }
+.typegroup .expnote { margin: 4px 0 2px 20px; line-height: 1.5; }
 .notice { border-radius: 8px; padding: 10px 12px; font-size: 13px; }
 .notice.warn { background: var(--warn-soft); color: var(--warn); }
 .notice.bad { background: var(--bad-soft); color: var(--bad); }
 .notice.ok { background: var(--ok-soft); color: var(--ok); }
 .notice.info { background: var(--accent-soft); color: var(--accent); }
 details.types summary { cursor: pointer; color: var(--accent); }
-.typegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 10px; }
+/* At most three groups to a row: each column is at least a third of the width (minus the gaps), or 230px when narrower. */
+.typegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(230px, calc((100% - 24px) / 3)), 1fr)); gap: 12px; margin-top: 10px; }
 .typegroup { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 .typegroup h4 { margin: 0 0 6px; font-size: 12px; display: flex; justify-content: space-between; }
 .typegroup label { display: flex; gap: 6px; align-items: center; font-size: 13px; }
@@ -133,6 +145,13 @@ dialog#dlg::backdrop { background: rgba(15, 20, 30, .45); }
 #dlgTitle { margin: 0 0 8px; font-size: 15px; }
 #dlgMsg { white-space: pre-wrap; font-size: 14px; max-height: 50vh; overflow: auto; }
 #dlgInput { width: 100%; margin-top: 12px; }
+dialog#testDlg { border: 1px solid var(--line); border-radius: 12px; padding: 20px; width: min(660px, calc(100vw - 32px)); background: var(--card); color: var(--text); box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+dialog#testDlg::backdrop { background: rgba(15, 20, 30, .45); }
+#testDlgTitle { margin: 0 0 6px; font-size: 15px; }
+.testlist { margin-top: 10px; height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px 8px; }
+.testlist h5 { margin: 10px 0 4px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+.testlist label { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; font-size: 13px; }
+.testlist .why { font-size: 12px; color: var(--muted); }
 .dlgbtns { justify-content: flex-end; margin-top: 16px; }
 button.danger-fill { background: var(--bad); border-color: var(--bad); color: #fff; }
 #staleBanner { display: flex; gap: 10px; align-items: center; }
@@ -174,6 +193,22 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
   <div class="row dlgbtns">
     <button id="dlgCancel" type="button">Cancel</button>
     <button id="dlgOk" type="button" class="primary">OK</button>
+  </div>
+</dialog>
+
+<dialog id="testDlg">
+  <h3 id="testDlgTitle">Choose Tests</h3>
+  <div id="testInfo" class="small muted"></div>
+  <div class="row" style="margin-top:10px">
+    <input type="search" id="testSearch" placeholder="Search test classes" style="flex:1">
+    <label class="small"><input type="checkbox" id="testSuggestedOnly"> Suggested only</label>
+  </div>
+  <div id="testList" class="testlist"></div>
+  <div class="small muted" style="margin-top:8px">With specified tests, each Apex class and trigger in the package needs 75% coverage from the tests you pick.</div>
+  <div class="row dlgbtns">
+    <span id="testPicked" class="small muted" style="margin-right:auto"></span>
+    <button id="testCancel" type="button">Cancel</button>
+    <button id="testOk" type="button" class="primary">Use These Tests</button>
   </div>
 </dialog>
 
@@ -251,21 +286,27 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
       <button id="btnTplDelete" class="danger" style="align-self:end">Delete</button>
       <span id="tplInfo" class="small muted" style="align-self:end"></span>
     </div>
-    <details class="types" id="typesDetails">
+    <details class="types" id="typesDetails" open>
       <summary>Metadata Types to Scan (<span id="typeCount">0</span> selected)</summary>
       <div class="typegrid" id="typeGrid"></div>
-      <div class="row">
+      <div class="row" style="margin-top:16px">
         <label class="f" style="flex:1">Extra Types (comma-separated API names)
           <input type="text" id="extraTypes" placeholder="e.g. Territory2Model, PlatformEventChannel"></label>
       </div>
     </details>
-    <div class="row">
+    <div class="row" style="margin-top:16px">
       <button id="btnScan" class="primary">Scan Orgs</button>
       <span id="scanStatus" class="small muted"></span>
     </div>
     <div id="scanWarnings" class="notice warn" style="margin-top:10px" hidden></div>
 
     <div id="scanResults" hidden>
+      <!-- Above the filters on purpose: the site buttons use the whole scan, whatever the filters show. -->
+      <div id="siteBox" class="row" style="margin-top:14px" hidden>
+        <span class="small"><b>Experience Sites Found in Scan</b> <span class="muted">Click one to add all of that site's parts: Network, CustomSite, bundle, menus and more.</span></span>
+        <div id="siteChips" class="chips"></div>
+        <div id="siteNote" class="notice small" style="flex-basis:100%" hidden></div>
+      </div>
       <fieldset class="filters">
         <legend>Filter Results</legend>
         <div class="row">
@@ -284,10 +325,6 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
           <label class="chk" style="align-self:end;padding-bottom:7px"><input type="checkbox" id="hideManaged" checked> Hide managed-package components</label>
         </div>
       </fieldset>
-      <div id="siteBox" class="row" style="margin-top:10px" hidden>
-        <span class="small muted">Experience Sites (adds the site's Network, CustomSite, bundle, menus…):</span>
-        <div id="siteChips" class="chips"></div>
-      </div>
       <div class="tablewrap">
         <table>
           <thead><tr>
@@ -311,14 +348,17 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
     <h2 class="stephead"><span class="num">3</span> Package <span id="selCount" class="badge">0 components</span> <span class="stepsum" id="sum3"></span><span class="chev">▾</span></h2>
     <div class="stepbody">
     <div id="selEmpty" class="muted small">Tick components in step 2, or add them by hand below.</div>
+    <div id="selHead" class="row" style="justify-content:space-between;margin-bottom:6px" hidden>
+      <span class="small muted">Package Components</span>
+      <button id="btnClearSel" class="danger small">Clear All</button>
+    </div>
     <div id="selBox" class="selbox" hidden></div>
-    <div class="row">
-      <label class="f" style="flex:1">Add by Hand — one per line as <code>Type: Name</code>
+    <div class="row" style="margin-top:16px">
+      <label class="f" style="flex:1"><span>Add by Hand (one per line, as <code>Type: Name</code>)</span>
         <textarea id="manualAdd" rows="2" placeholder="CustomField: Account.Region__c&#10;ExperienceBundle: Customer_Portal1"></textarea></label>
     </div>
     <div class="row">
       <button id="btnManualAdd">Add</button>
-      <button id="btnClearSel" class="danger">Clear All</button>
     </div>
     <div class="row" style="margin-top:14px">
       <label class="f">Package Name <input type="text" id="pkgName" size="28" placeholder="e.g. Portal-Phase2"></label>
@@ -350,7 +390,7 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
       </label>
       <label class="f" id="testsWrap" style="flex:1" hidden>Test Classes (comma-separated)
         <input type="text" id="tests" placeholder="MyClassTest, OtherTest"></label>
-      <button id="btnFindTests" class="link" hidden style="align-self:end">Use Test Classes in Package</button>
+      <button id="btnChooseTests" class="link" hidden style="align-self:end">Choose Tests…</button>
     </div>
     <div class="row" style="margin-top:12px">
       <button id="btnValidate" class="primary">Validate</button>
@@ -413,6 +453,10 @@ const TOKEN = '{{TOKEN}}';
 let pingTimer = null;
 // http://localhost:8770/?demo shows a made-up company's orgs and changes (for screenshots). Nothing real is read or changed.
 const DEMO = new URLSearchParams(location.search).has('demo');
+// The window title tells a demo apart from the real app (on the taskbar, and for server.ps1 finding its window).
+if (DEMO) document.title += ' (Demo)';
+// The server puts its 32-character key in the page. Without one (the file opened on its own) there's no server.
+const SERVED = /^[0-9a-f]{32}$/.test(TOKEN);
 
 // Where people can download HQR Metadata Mover. Point this at the download page once it exists.
 const SHARE_URL = 'https://quintanillareese.com';
@@ -421,25 +465,40 @@ const SHARE_BODY = "I've been using HQR Metadata Mover, a free Windows and Mac t
   'It finds what you changed (including Experience Cloud sites that Change Sets miss), builds a package, validates, deploys ' +
   'and can roll back.\n\nYou can get it here: ' + SHARE_URL + '\n';
 
+// Shown in this order, three to a row where the window is wide enough (see .typegrid).
 const TYPE_GROUPS = {
-  'Experience Cloud': ['Network', 'NetworkBranding', 'CustomSite', 'ExperienceBundle', 'DigitalExperienceBundle', 'DigitalExperienceConfig',
-    'NavigationMenu', 'Audience', 'BrandingSet', 'ManagedContentType', 'CommunityThemeDefinition', 'CommunityTemplateDefinition', 'SiteDotCom'],
-  'Code & UI': ['ApexClass', 'ApexTrigger', 'ApexPage', 'ApexComponent', 'LightningComponentBundle', 'AuraDefinitionBundle',
-    'StaticResource', 'FlexiPage', 'Layout', 'CustomTab', 'CustomApplication', 'QuickAction', 'LightningMessageChannel'],
-  'Data Model': ['CustomObject', 'CustomField', 'RecordType', 'ListView', 'ValidationRule', 'WebLink', 'FieldSet',
+  'Data Model': ['CustomObject', 'CustomField', 'RecordType', 'ValidationRule', 'WebLink', 'FieldSet',
     'CompactLayout', 'BusinessProcess', 'GlobalValueSet', 'CustomMetadata', 'CustomLabel', 'PathAssistant'],
-  'Automation': ['Flow', 'WorkflowRule', 'WorkflowFieldUpdate', 'WorkflowAlert', 'CustomNotificationType'],
+  'UI': ['FlexiPage', 'Layout', 'CustomTab', 'CustomApplication', 'ListView', 'QuickAction'],
   'Security & Access': ['PermissionSet', 'PermissionSetGroup', 'Profile', 'CustomPermission', 'Group', 'Queue', 'Role',
     'SharingCriteriaRule', 'SharingOwnerRule'],
+  'Automation': ['Flow', 'WorkflowRule', 'WorkflowFieldUpdate', 'WorkflowAlert', 'CustomNotificationType'],
+  'Code': ['ApexClass', 'ApexTrigger', 'ApexPage', 'ApexComponent', 'LightningComponentBundle', 'AuraDefinitionBundle',
+    'StaticResource', 'LightningMessageChannel'],
   'Integration': ['NamedCredential', 'ExternalCredential', 'RemoteSiteSetting', 'CspTrustedSite', 'CorsWhitelistOrigin',
     'ConnectedApp', 'ExternalDataSource'],
+  // Types for one kind of site come last (see TYPE_KIND). StaticResource is also under Code: a site's generated CDN files
+  // are static resources. The two boxes stay in step.
+  'Experience Cloud': ['Network', 'NetworkBranding', 'CustomSite', 'NavigationMenu', 'Audience', 'BrandingSet', 'ManagedContentType',
+    'CommunityThemeDefinition', 'CommunityTemplateDefinition', 'StaticResource',
+    'ExperienceBundle', 'DigitalExperienceBundle', 'DigitalExperienceConfig', 'SiteDotCom'],
   'Reports & Content': ['Report', 'Dashboard', 'ReportType', 'EmailTemplate', 'Document', 'ContentAsset'],
 };
 const DEFAULT_OFF = new Set(['SiteDotCom']);
+// What a type is called in the list, where its API name alone isn't clear. The API name is still what goes in the package,
+// and hovering a renamed type shows it.
+const TYPE_LABELS = { FlexiPage: 'Lightning Page', Layout: 'Page Layout' };
+// Types that only belong to one kind of Experience site. Network, CustomSite and the rest work for both, so they have no badge.
+// (Audience, BrandingSet and the Community definitions are left unbadged: not confirmed for either kind.)
+const TYPE_KIND = { ExperienceBundle: 'Aura', DigitalExperienceBundle: 'LWR', DigitalExperienceConfig: 'LWR', SiteDotCom: 'Legacy' };
+const SITE_KINDS = new Set(['LWR', 'Aura']);
 const TYPE_NOTES = {
+  Audience: 'Audience targeting set up in Experience Builder (who sees which page variation or component). Only include it if you changed audiences. The Metadata API can\'t delete an audience.',
+  StaticResource: 'Also listed under Experience Cloud. A site keeps a generated CDN copy (…_sf_default_cdn_…) that has to travel with it, so a scan always lists those, ticked or not. Tick this to list every static resource.',
   SiteDotCom: 'Legacy binary site file. Not needed when you deploy ExperienceBundle / DigitalExperienceBundle.',
-  ExperienceBundle: 'Aura sites. Needs Setup > Digital Experiences > Settings > "Enable ExperienceBundle Metadata API" in both orgs.',
-  DigitalExperienceBundle: 'LWR sites (members look like site/Name1).',
+  ExperienceBundle: 'Aura sites only. Not for LWR sites (they use DigitalExperienceBundle). Needs Setup > Digital Experiences > Settings > "Enable ExperienceBundle Metadata API" in both orgs.',
+  DigitalExperienceBundle: 'LWR sites only (members look like site/Name1). Not for Aura sites (they use ExperienceBundle). Goes with DigitalExperienceConfig.',
+  DigitalExperienceConfig: 'LWR sites only. Goes with DigitalExperienceBundle.',
   NetworkBranding: 'Site branding (named cb + the site name). Deploy it with the site\'s Network.',
   Profile: 'Only the profile settings for other components in the same package are retrieved.',
 };
@@ -447,7 +506,10 @@ const TYPE_NOTES = {
 const FOLDERED = { Report: ['ReportFolder'], Dashboard: ['DashboardFolder'], EmailTemplate: ['EmailFolder', 'EmailTemplateFolder'], Document: ['DocumentFolder'] };
 const OPTIONAL_TYPES = new Set(['EmailTemplateFolder']);
 const UNFILED = { Report: 'unfiled$public', EmailTemplate: 'unfiled$public' };
-const EXP_TYPES = new Set(TYPE_GROUPS['Experience Cloud']);
+// Types that make up a site. StaticResource is left out: only a site's generated CDN copy belongs to it (see isSiteResource).
+const EXP_TYPES = new Set(TYPE_GROUPS['Experience Cloud'].filter(t => t !== 'StaticResource'));
+// What "All Experience site types" scans: every site type but the legacy SiteDotCom. (StaticResource stays with Code.)
+const SITE_SCAN_TYPES = [...EXP_TYPES].filter(t => t !== 'SiteDotCom');
 
 const S = {
   orgs: [], info: {}, items: [], targetIndex: null, scanVersion: null, scannedSource: '', scannedTarget: '',
@@ -474,7 +536,9 @@ function log(msg, level = '') {
 }
 
 async function api(path, body, as = 'json') {
-  if (DEMO) return demoApi(path, body, as);
+  // Demo mode answers every call itself. When a server started with -Demo serves the page, the keep-alive ping and
+  // Stop Server still reach it, so it stops once no demo window is open, like the real app.
+  if (DEMO && !(SERVED && (path === '/api/ping' || path === '/api/shutdown'))) return demoApi(path, body, as);
   let res;
   try {
     res = await fetch(path, {
@@ -537,6 +601,14 @@ const DEMO_ITEMS = [
   ['DigitalExperienceConfig', 'Partner_Portal1', 3, 'Jordan Lee', 30, 'Jordan Lee'],
   ['NavigationMenu', 'SFDC_Default_Navigation_Partner_Portal', 4, 'Jordan Lee', 30, 'Jordan Lee'],
   ['StaticResource', 'Partner_Portal_sf_default_cdn_3kd9x', 3, 'Jordan Lee', 30, 'Jordan Lee'],
+  // A classic Aura site, and an Aura site whose name starts with the LWR site's name.
+  ['Network', 'Customer Hub', 6, 'Priya Shah', 40, 'Priya Shah'],
+  ['NetworkBranding', 'cbCustomer_Hub', 6, 'Priya Shah', 40, 'Priya Shah'],
+  ['CustomSite', 'Customer_Hub', 6, 'Priya Shah', 40, 'Priya Shah'],
+  ['ExperienceBundle', 'Customer_Hub1', 6, 'Priya Shah', 40, 'Priya Shah'],
+  ['NavigationMenu', 'SFDC_Default_Navigation_Customer_Hub', 6, 'Priya Shah', 40, 'Priya Shah'],
+  ['Network', 'Partner Portal Archive', 9, 'Priya Shah', 40, 'Priya Shah'],
+  ['ExperienceBundle', 'Partner_Portal_Archive1', 9, 'Priya Shah', 40, 'Priya Shah'],
   ['StaticResource', 'BrightwaterLogo', 200, 'Marcus Chen', 200, 'Marcus Chen'],
   ['CustomObject', 'Program_Enrollment__c', 90, 'Marcus Chen', 90, 'Marcus Chen'],
   ['Profile', 'Partner Community User', 4, 'Jordan Lee', 35, 'Jordan Lee'],
@@ -545,7 +617,7 @@ const demoDays = d => new Date(Date.now() - d * 864e5 - 3.7e6 * (d % 5 + 1)).toI
 const demoSleep = ms => new Promise(r => setTimeout(r, ms));
 const demoSf = result => ({ ok: true, raw: JSON.stringify({ status: 0, result }) });
 const demoXml = text => `<?xml version="1.0" encoding="UTF-8"?>\n<Package xmlns="http://soap.sforce.com/2006/04/metadata">${text}</Package>`;
-const D = { jobs: {}, n: 0, templates: [{ name: 'Experience site release', types: TYPE_GROUPS['Experience Cloud'].filter(t => t !== 'SiteDotCom'), extraTypes: '', sinceDays: 30, filters: {}, components: [] }] };
+const D = { jobs: {}, n: 0, templates: [{ name: 'Experience site release', types: TYPE_GROUPS['Experience Cloud'].filter(t => t !== 'SiteDotCom' && t !== 'StaticResource'), extraTypes: '', sinceDays: 30, filters: {}, components: [] }] };
 D.packages = [
   { name: 'Referral-Phase1', created: 12, note: 'Referral object, intake flow and permission set', target: 'bw-uat',
     comps: [['CustomObject', 'Referral__c'], ['Flow', 'Referral_Intake'], ['PermissionSet', 'Referral_Manager'], ['Layout', 'Referral__c-Referral Layout']],
@@ -599,6 +671,19 @@ async function demoApi(path, b = {}, as) {
         name: 'Brightwater Health' + (o.isSandbox ? ` (${o.alias.slice(3)})` : ''), userFullName: 'Jordan Lee' };
     }
     case '/api/listmetadata': return demoList(b.org, b.queries);
+    case '/api/tests': {
+      // Which classes each demo test's code uses, and which tests the target (UAT) already has.
+      const uses = { AccountTriggerHandlerTest: ['AccountTriggerHandler'], CommunitiesLandingControllerTest: ['CommunitiesLandingController'],
+        EnrollmentControllerTest: ['EnrollmentController', 'ReferralService'], LeadConversionTest: ['LeadConversionService'],
+        PortalLoginControllerTest: ['PortalLoginController'], ProgramEnrollmentTest: ['ProgramEnrollmentService'],
+        ReferralServiceTest: ['ReferralService', 'ReferralTrigger'] };
+      const inTarget = new Set(Object.keys(uses).filter(t => t !== 'ReferralServiceTest'));
+      const names = arr(b.names), lower = new Set(names.map(n => n.toLowerCase()));
+      await demoSleep(600);
+      return { scanned: 84, tests: Object.keys(uses).filter(t => inTarget.has(t) || lower.has(t.toLowerCase())).map(t => ({
+        name: t, inOrg: inTarget.has(t), inPackage: lower.has(t.toLowerCase()),
+        mentions: names.filter(n => n.toLowerCase() !== t.toLowerCase() && uses[t].some(u => u.toLowerCase() === n.toLowerCase())) })) };
+    }
     case '/api/templates':
       if (b.json !== undefined) D.templates = JSON.parse(b.json);
       return { raw: JSON.stringify(D.templates) };
@@ -846,23 +931,54 @@ async function doLogout() {
 
 /* ---------------- Types ---------------- */
 
+// The Experience Cloud types are hidden by default (Show Types brings them back). Hidden, one box scans every site type
+// together, and the site buttons after a scan do the picking. The choice is remembered.
+const expPick = () => store.get('expPick', false);
 function renderTypeGrid() {
   const chosen = new Set(store.get('types', null) || Object.values(TYPE_GROUPS).flat().filter(t => !DEFAULT_OFF.has(t)));
-  $('typeGrid').innerHTML = Object.entries(TYPE_GROUPS).map(([g, types]) => `
-    <div class="typegroup"><h4>${esc(g)} <button class="link small" data-group="${esc(g)}">Toggle</button></h4>
-    ${types.map(t => `<label title="${esc(TYPE_NOTES[t] || '')}"><input type="checkbox" value="${t}" ${chosen.has(t) ? 'checked' : ''}> ${t}${TYPE_NOTES[t] ? ' <span class="muted">ⓘ</span>' : ''}</label>`).join('')}
-    </div>`).join('');
+  const pick = expPick();
+  $('typeGrid').innerHTML = Object.entries(TYPE_GROUPS).map(([g, types]) => {
+    const boxes = types.map(t => `<label title="${esc(TYPE_NOTES[t] || (TYPE_LABELS[t] ? 'API name: ' + t : ''))}"><input type="checkbox" value="${t}" ${chosen.has(t) ? 'checked' : ''}> ${esc(TYPE_LABELS[t] || t)}${TYPE_KIND[t] ? ` <span class="badge ${TYPE_KIND[t].toLowerCase()}">${TYPE_KIND[t]}</span>` : ''}${TYPE_NOTES[t] ? ' <span class="muted">ⓘ</span>' : ''}</label>`).join('');
+    const toggle = `<button class="link small" data-group="${esc(g)}">Toggle All</button>`;
+    if (g !== 'Experience Cloud') return `<div class="typegroup"><h4>${esc(g)} ${toggle}</h4>${boxes}</div>`;
+    // The individual boxes stay in the page when hidden: they are what gets scanned and saved, and the one box sets them.
+    return `<div class="typegroup"><h4>${esc(g)} <span class="h4btns">${pick ? toggle : ''}<button class="link small" id="btnExpPick">${pick ? 'Hide Types' : 'Show Types'}</button></span></h4>
+      <div ${pick ? 'hidden' : ''}>
+        <label title="${esc(SITE_SCAN_TYPES.join(', '))}"><input type="checkbox" id="expAll"> All Experience Site Types (${SITE_SCAN_TYPES.length})</label>
+        <div class="small muted expnote">Each site the scan finds gets a button that adds all of its parts, including the site's own generated static resource. LWR and Aura sites both work.</div>
+      </div>
+      <div ${pick ? '' : 'hidden'}>
+        <div class="small muted kindkey">Types badged <span class="badge lwr">LWR</span> or <span class="badge aura">Aura</span> only go with that kind of site. Pick the kind your site is.</div>
+        ${boxes}
+      </div></div>`;
+  }).join('');
   $('extraTypes').value = store.get('extraTypes', '');
+  syncExpAll();
   updateTypeCount();
 }
+// The type boxes (the "All Experience site types" box has no value, so it isn't one).
+const typeBoxes = () => [...$('typeGrid').querySelectorAll('input[value]')];
+// A type listed in two groups (StaticResource) has two boxes; keep them in step.
+function syncTypeBoxes(box) {
+  typeBoxes().forEach(i => { if (i.value === box.value) i.checked = box.checked; });
+}
+// Hidden: all the site types go on or off together, and SiteDotCom stays off.
+function setSiteTypes(on) {
+  typeBoxes().forEach(i => { if (SITE_SCAN_TYPES.includes(i.value)) i.checked = on; else if (i.value === 'SiteDotCom') i.checked = false; });
+  $('expAll').checked = on;
+}
+function syncExpAll() {
+  if (!expPick()) setSiteTypes(typeBoxes().some(i => i.checked && SITE_SCAN_TYPES.includes(i.value)));
+}
+const checkedTypes = () => [...new Set(typeBoxes().filter(i => i.checked).map(i => i.value))];
 function selectedTypes() {
-  const t = [...$('typeGrid').querySelectorAll('input:checked')].map(i => i.value);
+  const t = checkedTypes();
   const extra = $('extraTypes').value.split(',').map(s => s.trim()).filter(s => /^[A-Za-z]+$/.test(s));
   return [...new Set([...t, ...extra])];
 }
 function updateTypeCount() {
   $('typeCount').textContent = selectedTypes().length;
-  store.set('types', [...$('typeGrid').querySelectorAll('input:checked')].map(i => i.value));
+  store.set('types', checkedTypes());
   store.set('extraTypes', $('extraTypes').value);
   updateSummaries();
 }
@@ -892,7 +1008,7 @@ function captureTemplate(name, includeComponents) {
   const sinceVal = $('since').value;
   return {
     name,
-    types: [...$('typeGrid').querySelectorAll('input:checked')].map(i => i.value),
+    types: checkedTypes(),
     extraTypes: $('extraTypes').value.trim(),
     sinceDays: sinceVal ? Math.max(0, Math.round((Date.now() - new Date(sinceVal)) / 864e5)) : null,
     filters: {
@@ -929,8 +1045,9 @@ function applyTemplate() {
   const t = S.templates[$('tplSelect').value];
   if (!t) return;
   const on = new Set(t.types);
-  $('typeGrid').querySelectorAll('input').forEach(i => i.checked = on.has(i.value));
+  typeBoxes().forEach(i => i.checked = on.has(i.value));
   $('extraTypes').value = t.extraTypes || '';
+  syncExpAll();
   updateTypeCount();
   if (t.sinceDays != null) {
     const d = new Date(Date.now() - t.sinceDays * 864e5); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
@@ -1012,8 +1129,14 @@ async function listOrg(org, ver, types, label, warnings) {
 async function scan() {
   const src = $('srcOrg').value, tgt = $('tgtOrg').value;
   if (!src) return await uiAlert('Pick a source org first.');
-  const types = selectedTypes();
-  if (!types.length) return await uiAlert('Pick at least one metadata type.');
+  const chosen = selectedTypes();
+  if (!chosen.length) return await uiAlert('Pick at least one metadata type.');
+  // A site's generated CDN static resource (..._sf_default_cdn_...) has to travel with it, or the site's CustomSite fails
+  // to deploy. So list static resources whenever sites are scanned, and keep only those generated ones unless
+  // StaticResource was picked on purpose.
+  const siteRes = (chosen.includes('Network') || chosen.includes('CustomSite')) && !chosen.includes('StaticResource');
+  const types = siteRes ? [...chosen, 'StaticResource'] : chosen;
+  const siteOnly = list => siteRes ? list.filter(i => i.type !== 'StaticResource' || isSiteResource(i)) : list;
   $('btnScan').disabled = true; $('scanWarnings').hidden = true;
   const warnings = [];
   try {
@@ -1023,21 +1146,31 @@ async function scan() {
     const ver = Math.min(...versions).toFixed(1);
     S.scanVersion = ver;
     const t0 = Date.now();
-    S.items = await listOrg(src, ver, types, 'Source', warnings);
+    S.items = siteOnly(await listOrg(src, ver, types, 'Source', warnings));
     S.scannedSource = src;
     S.targetIndex = null; S.scannedTarget = '';
     if (tgt && tgt !== src) {
       const tw = [];
-      const titems = await listOrg(tgt, ver, types, 'Target', tw);
+      const titems = siteOnly(await listOrg(tgt, ver, types, 'Target', tw));
       S.targetIndex = new Map(titems.map(i => [key(i), i]));
       S.scannedTarget = tgt;
       warnings.push(...tw.map(w => 'Target – ' + w));
     }
     $('scanStatus').textContent = `${S.items.length} components in source · API ${ver} · ${Math.round((Date.now() - t0) / 1000)}s`;
     log(`Scanned ${S.items.length} source components across ${types.length} types.`);
-    if (warnings.length) {
-      const hint = warnings.some(w => /ExperienceBundle/.test(w)) ? '<br>Tip: ExperienceBundle needs "Enable ExperienceBundle Metadata API" under Setup › Digital Experiences › Settings.' : '';
-      $('scanWarnings').innerHTML = `<strong>Some types couldn't be listed</strong> (usually the feature isn't enabled in that org):<br>${warnings.map(esc).join('<br>')}${hint}`;
+    // With the Experience Cloud types hidden, the site types were scanned without being picked, so their warnings only
+    // show when they matter: a site bundle type couldn't be listed and a site's kind is unknown. The rest go to the log.
+    let shown = warnings;
+    if (!expPick()) {
+      const typeOf = w => w.replace(/^Target – /, '').split(/[\s:]/)[0];
+      const unknownSite = siteGroups().some(g => !g.kind);
+      const quiet = w => SITE_SCAN_TYPES.includes(typeOf(w)) && !(unknownSite && SITE_KINDS.has(TYPE_KIND[typeOf(w)]));
+      warnings.filter(quiet).forEach(w => log('Site type not listed (not needed for the sites found): ' + w));
+      shown = warnings.filter(w => !quiet(w));
+    }
+    if (shown.length) {
+      const hint = shown.some(w => /ExperienceBundle/.test(w)) ? '<br>Tip: ExperienceBundle needs "Enable ExperienceBundle Metadata API" under Setup › Digital Experiences › Settings.' : '';
+      $('scanWarnings').innerHTML = `<strong>Some types couldn't be listed</strong> (usually the feature isn't enabled in that org):<br>${shown.map(esc).join('<br>')}${hint}`;
       $('scanWarnings').hidden = false;
     }
     fillByFilter();
@@ -1117,20 +1250,42 @@ const normSite = s => {
 };
 // LWR sites also have a generated CDN static resource (…_sf_default_cdn_<site>).
 const isSiteResource = i => i.type === 'StaticResource' && /_sf_default_cdn_/i.test(i.fullName);
+// One group per Network: { name, kind, members, left, mixed }.
+//  - A component joins the site whose name it contains the most of, so "Partner Portal Archive" parts don't join "Partner Portal".
+//  - kind is 'LWR' or 'Aura', read from the site's own bundle (DigitalExperienceBundle/Config or ExperienceBundle).
+//    Bundles of the other kind go in `left` and are not added, and SiteDotCom is never added.
+//  - mixed: no bundle name matched exactly and both kinds matched loosely, so the kind is unknown and nothing is filtered.
 function siteGroups() {
   const exp = S.items.filter(i => EXP_TYPES.has(i.type) || isSiteResource(i));
-  return exp.filter(i => i.type === 'Network').map(n => {
-    const base = normSite(n.fullName);
-    const members = exp.filter(i => { const k = normSite(i.fullName); return k === base || (base.length > 3 && k.includes(base)); });
+  const nets = exp.filter(i => i.type === 'Network').map(n => ({ n, base: normSite(n.fullName) }));
+  const owners = i => {
+    const k = normSite(i.fullName);
+    const hits = nets.filter(x => k === x.base || (x.base.length > 3 && k.includes(x.base)));
+    const longest = Math.max(0, ...hits.map(x => x.base.length));
+    return hits.filter(x => x.base.length === longest);
+  };
+  const owned = exp.map(i => ({ i, owners: owners(i) }));
+  const siteKind = i => SITE_KINDS.has(TYPE_KIND[i.type]) ? TYPE_KIND[i.type] : null;
+  return nets.map(({ n, base }) => {
+    const mine = owned.filter(o => o.owners.some(x => x.n === n)).map(o => o.i);
+    const exact = new Set(mine.filter(i => normSite(i.fullName) === base).map(siteKind).filter(Boolean));
+    const kind = exact.size === 1 ? [...exact][0] : null;
+    const other = i => !!kind && !!siteKind(i) && siteKind(i) !== kind;
+    const mixed = !kind && new Set(mine.map(siteKind).filter(Boolean)).size > 1;
     let name = n.fullName;
     try { name = decodeURIComponent(name); } catch {}
-    return { name, members };
+    return { name, kind, mixed, members: mine.filter(i => !other(i) && i.type !== 'SiteDotCom'), left: mine.filter(other) };
   });
 }
 function renderSites() {
   const groups = siteGroups();
   $('siteBox').hidden = !groups.length;
-  $('siteChips').innerHTML = groups.map((g, i) => `<button class="small" data-site="${i}" title="${esc(g.members.map(key).join('\n'))}">+ ${esc(g.name)} (${g.members.length})</button>`).join('');
+  $('siteNote').hidden = true;
+  $('siteChips').innerHTML = groups.map((g, i) => {
+    const tip = g.members.map(key).join('\n') + (g.left.length ? `\n\nLeft out (not part of a ${g.kind} site):\n${g.left.map(key).join('\n')}` : '');
+    const badge = g.kind ? ` <span class="badge ${g.kind.toLowerCase()}">${g.kind}</span>` : g.mixed ? ' <span class="badge warn">LWR or Aura?</span>' : '';
+    return `<button class="small" data-site="${i}" title="${esc(tip)}">+ ${esc(g.name)} (${g.members.length})${badge}</button>`;
+  }).join('');
   S.siteGroups = groups;
 }
 
@@ -1143,7 +1298,7 @@ function renderSelection() {
   const n = S.selected.size;
   $('selCount').textContent = `${n} component${n === 1 ? '' : 's'}`;
   updateSummaries();
-  $('selEmpty').hidden = n > 0; $('selBox').hidden = n === 0;
+  $('selEmpty').hidden = n > 0; $('selBox').hidden = n === 0; $('selHead').hidden = n === 0;
   const byType = {};
   for (const [k, m] of S.selected) (byType[m.type] ||= []).push([k, m]);
   $('selBox').innerHTML = Object.keys(byType).sort().map(t => `
@@ -1222,17 +1377,30 @@ async function buildPackage() {
     const msgs = arr(res.messages).concat(arr(res.details?.messages || []));
     if (!r.ok) throw new Error(j?.message || r.err || 'Retrieve failed');
     $('buildStatus').textContent = '';
+    // A site whose CustomSite points at a static resource that isn't in the package fails to deploy, and so does
+    // everything that depends on that site. Skip the ones the target already has.
+    const gaps = arr(r.missingResources).filter(g => !S.targetIndex?.has(key({ type: 'StaticResource', fullName: g.resource })));
+    const stay = msgs.length || gaps.length;
     $('buildResult').innerHTML = `<div class="notice ok">Package <strong>${esc(name)}</strong> built: ${files.length} file(s) retrieved.
       <button class="link" data-open="${esc(name)}">Open Folder</button></div>` +
-      (msgs.length ? `<div class="notice warn" style="margin-top:8px"><strong>Retrieve Warnings</strong> — these components were not included:<br>${msgs.map(m => esc(`${m.fileName || ''}: ${m.problem || JSON.stringify(m)}`)).join('<br>')}</div>
-        <div class="row" style="margin-top:8px"><button class="primary" data-goto="4">Continue to Validate &amp; Deploy →</button></div>` : '');
-    log(`Built package ${name} (${files.length} files, ${msgs.length} warnings).`);
+      (msgs.length ? `<div class="notice warn" style="margin-top:8px"><strong>Retrieve Warnings</strong> — these components were not included:<br>${msgs.map(m => esc(`${m.fileName || ''}: ${m.problem || JSON.stringify(m)}`)).join('<br>')}</div>` : '') +
+      gaps.map(g => `<div class="notice warn" style="margin-top:8px"><strong>Missing static resource</strong> — the site <strong>${esc(g.site)}</strong> uses
+        <strong>${esc(g.resource)}</strong>, which isn't in this package. Without it the deploy fails on the site and on everything that depends on it
+        (Network, branding, menus, site config). Ignore this only if the target already has it.
+        <button class="small" data-addres="${esc(g.resource)}">Add to Package</button></div>`).join('') +
+      (stay ? `<div class="row" style="margin-top:8px"><button class="primary" data-goto="4">Continue to Validate &amp; Deploy →</button></div>` : '');
+    $('buildResult').querySelectorAll('[data-addres]').forEach(b => b.onclick = () => {
+      addSel({ type: 'StaticResource', fullName: b.dataset.addres });
+      selectionChanged();
+      b.closest('.notice').innerHTML = `Added <strong>${esc(b.dataset.addres)}</strong> to the selection. Click <strong>Build Package from Source</strong> again to include it.`;
+    });
+    log(`Built package ${name} (${files.length} files, ${msgs.length} warnings${gaps.length ? `, ${gaps.length} missing static resource(s)` : ''}).`);
     S.pkg = { name, components: [...S.selected.values()], sourceOrg: src, sourceLabel: S.info[src]?.name || src, apiVersion: packageVersion() };
     S.validation = null;
     renderCurrentPkg();
     await loadHistory();
     // With warnings, stay on step 3 so they can be read first.
-    if (msgs.length) $('buildResult').querySelector('[data-goto]').onclick = () => goStep(4);
+    if (stay) $('buildResult').querySelector('[data-goto]').onclick = () => goStep(4);
     else goStep(4);
   } catch (e) {
     $('buildStatus').textContent = '';
@@ -1263,9 +1431,12 @@ function renderCurrentPkg() {
 
 function onTestLevel() {
   const spec = $('testLevel').value === 'RunSpecifiedTests';
-  $('testsWrap').hidden = !spec; $('btnFindTests').hidden = !spec;
+  $('testsWrap').hidden = !spec; $('btnChooseTests').hidden = !spec;
   updateDeployButtons();
 }
+
+// The last job this session for the current package and target, if any.
+const jobFor = (pkg, tgt) => S.job && pkg && S.job.pkg === pkg.name && S.job.target === tgt ? S.job : null;
 
 function updateDeployButtons() {
   const tgt = $('tgtOrg').value; const running = !!S.job && !S.job.finished;
@@ -1275,9 +1446,21 @@ function updateDeployButtons() {
   const quickOk = ready && v && v.pkg === S.pkg?.name && v.target === tgt;
   $('btnQuick').disabled = !quickOk;
   $('btnCancel').hidden = !running;
+  // The next step's button stands out: Validate, until a validation of this package for this target passes. Then
+  // Quick Deploy (with Deploy outlined), or Deploy when the validation ran no tests. Nothing while a job runs or once
+  // it's deployed. A different package or target starts over at Validate.
+  const last = jobFor(S.pkg, tgt);
+  const passed = last?.mode === 'validate' && last.status === 'Succeeded';
+  const deployed = (last?.mode === 'deploy' || last?.mode === 'quick') && last.status === 'Succeeded';
+  const next = running || deployed ? '' : passed ? (quickOk ? 'quick' : 'deploy') : 'validate';
+  $('btnValidate').className = next === 'validate' ? 'primary' : '';
+  $('btnQuick').className = next === 'quick' ? 'primary' : '';
+  $('btnDeploy').className = next === 'deploy' ? 'primary' : next === 'quick' ? 'ready' : '';
+  updateSummaries();
   const info = S.info[tgt], kind = orgKind(info);
-  $('deployHint').textContent = !S.pkg ? '' : !tgt ? 'Pick a target org in step 1.'
-    : quickOk ? 'Validation passed — quick deploy is available for 10 days.'
+  $('deployHint').textContent = !S.pkg || running || deployed ? '' : !tgt ? 'Pick a target org in step 1.'
+    : quickOk ? 'Validation passed. Quick Deploy is available for 10 days.'
+    : passed ? 'Validation passed. Deploy when you\'re ready.'
     : $('testLevel').value === 'NoTestRun' ? 'Validate runs a check-only deploy. Quick deploy needs a validation that ran tests.' : '';
   if (S.pkg && kind?.prod) $('deployHint').textContent += ' Target is PRODUCTION.';
   else if (S.pkg && info && !info.isSandbox && packageHasApex() && $('testLevel').value === 'NoTestRun') $('deployHint').textContent += ' Developer Edition orgs need tests when the package has Apex.';
@@ -1411,7 +1594,7 @@ async function poll() {
   } catch (e) {
     job.errors = (job.errors || 0) + 1;
     if (job.errors > 5) {
-      job.finished = true; updateDeployButtons();
+      job.finished = true; job.status = 'Unknown'; updateDeployButtons();
       $('jobBox').insertAdjacentHTML('beforeend', `<div class="notice bad" style="margin-top:8px">Lost track of the job: ${esc(e.message)}. Check Deployment Status in Setup.</div>`);
       return;
     }
@@ -1454,7 +1637,7 @@ function renderJob(job, d) {
 }
 
 function finishJob(job, d) {
-  job.finished = true;
+  job.finished = true; job.status = d.status;
   const ok = d.status === 'Succeeded';
   if (job.mode === 'validate' && ok && job.quickEligible) S.validation = { id: job.id, pkg: job.pkg, target: job.target };
   if (job.mode !== 'validate' && ok) S.validation = null;
@@ -1481,11 +1664,73 @@ async function cancelJob() {
   catch (e) { await uiAlert('Cancel failed: ' + e.message); }
 }
 
-async function findTests() {
-  const src = S.pkg?.components || [...S.selected.values()];
-  const names = src.filter(c => c.type === 'ApexClass' && /test/i.test(c.fullName)).map(c => c.fullName);
-  if (!names.length) return await uiAlert('No Apex classes with "test" in the name are in the package.');
-  $('tests').value = names.join(', ');
+/* ---------------- Choose Tests ---------------- */
+
+// The package's Apex classes and triggers: tests are matched to these.
+const pkgApex = () => (S.pkg?.components || [...S.selected.values()])
+  .filter(c => c.type === 'ApexClass' || c.type === 'ApexTrigger').map(c => c.fullName);
+// What a test is probably named for: ReferralServiceTest, ReferralService_Tests and TestReferralService give referralservice.
+const testBase = n => n.toLowerCase().replace(/_?tests?$/, '').replace(/^tests?_?/, '');
+
+// Lists the target's test classes (and the package's own) to tick. Suggested: tests in the package, tests named for
+// one of its classes, and tests whose code mentions one. The first two start ticked, unless the box already has names.
+async function chooseTests() {
+  const tgt = $('tgtOrg').value;
+  if (!tgt) return await uiAlert('Pick a target org in step 1 first.');
+  const apex = pkgApex();
+  const typed = $('tests').value.split(/[\s,]+/).filter(Boolean);
+  S.testPick = { rows: [], picked: new Set(typed), loading: true, error: '' };
+  $('testDlgTitle').textContent = `Choose Tests in ${orgLabel(tgt)}`;
+  $('testInfo').textContent = `Asking ${orgLabel(tgt)} for its test classes…`;
+  $('testSearch').value = ''; $('testSuggestedOnly').checked = false;
+  renderTestList();
+  $('testDlg').showModal();
+  $('testSearch').focus();
+  try {
+    if (!S.info[tgt]) await onOrgChange('target');
+    const key = [tgt, S.pkg?.name || '', apex.join(',')].join('|');
+    S.testCache = S.testCache || {};
+    const r = S.testCache[key] || await api('/api/tests', { org: tgt, apiVersion: S.info[tgt].apiVersion, names: apex, pkg: S.pkg?.name || '' });
+    S.testCache[key] = r;
+    const bases = new Map(apex.map(n => [n.toLowerCase(), n]));
+    const rows = arr(r.tests).map(t => {
+      const base = testBase(t.name);
+      const namedFor = base !== t.name.toLowerCase() ? bases.get(base) : '';
+      const mentions = arr(t.mentions);
+      const why = [t.inPackage ? (t.inOrg ? 'In this package' : 'In this package, new to the target') : '',
+        namedFor ? `Named for ${namedFor}` : '', mentions.length ? `Uses ${mentions.join(', ')}` : ''].filter(Boolean);
+      return { name: t.name, why, suggested: !!(t.inPackage || namedFor || mentions.length), start: !!(t.inPackage || namedFor) };
+    });
+    // Names typed by hand that the target doesn't list (a namespaced test, a typo) stay, so nothing is lost silently.
+    const known = new Map(rows.map(x => [x.name.toLowerCase(), x.name]));
+    for (const n of typed) if (!known.has(n.toLowerCase())) rows.push({ name: n, why: ['Typed by hand. Not found among the target\'s test classes'], suggested: false, start: true });
+    // Apex names ignore case, so a typed "referralservicetest" ticks ReferralServiceTest.
+    S.testPick.picked = new Set(typed.length ? typed.map(n => known.get(n.toLowerCase()) || n) : rows.filter(x => x.start).map(x => x.name));
+    S.testPick.rows = rows;
+    const nTests = arr(r.tests).length;
+    $('testInfo').textContent = `${nTests} test class${nTests === 1 ? '' : 'es'} found` + (r.scanned ? ` among ${r.scanned} Apex classes in ${orgLabel(tgt)}` : '') + '. ' +
+      (apex.length ? 'Suggested tests are the ones for the Apex in this package.' : 'This package has no Apex, so nothing is suggested.');
+  } catch (e) {
+    S.testPick.error = e.message;
+    $('testInfo').textContent = '';
+  }
+  S.testPick.loading = false;
+  renderTestList();
+}
+function renderTestList() {
+  const P = S.testPick; if (!P) return;
+  $('testPicked').textContent = `${P.picked.size} picked`;
+  $('testOk').disabled = P.loading || !!P.error;
+  if (P.loading) { $('testList').innerHTML = '<p class="small muted"><span class="spin"></span> Loading…</p>'; return; }
+  if (P.error) { $('testList').innerHTML = `<p class="notice bad small">Couldn't list the tests: ${esc(P.error)}</p>`; return; }
+  const q = $('testSearch').value.trim().toLowerCase();
+  const shown = P.rows.filter(r => (!q || r.name.toLowerCase().includes(q)) && (r.suggested || !$('testSuggestedOnly').checked));
+  const row = r => `<label><input type="checkbox" data-test="${esc(r.name)}" ${P.picked.has(r.name) ? 'checked' : ''}><span>${esc(r.name)}${r.why.length ? ` <span class="why">${esc(r.why.join(' · '))}</span>` : ''}</span></label>`;
+  const sug = shown.filter(r => r.suggested), rest = shown.filter(r => !r.suggested);
+  $('testList').innerHTML =
+    (sug.length ? `<h5>Suggested for this package (${sug.length}) <button class="link small" data-tick-suggested="1">Tick All Suggested</button></h5>${sug.map(row).join('')}` : '') +
+    (rest.length ? `<h5>${sug.length ? 'Other test classes' : 'Test classes'} (${rest.length})</h5>${rest.map(row).join('')}` : '') +
+    (shown.length ? '' : `<p class="small muted">${P.rows.length ? 'Nothing matches that search.' : 'No test classes found.'}</p>`);
 }
 
 /* ---------------- History ---------------- */
@@ -1575,6 +1820,8 @@ function setCollapsed(id, collapsed) {
   $(id).classList.toggle('collapsed', collapsed);
   // Package History and Activity Log open together with step 4.
   if (id === 'step4' && !collapsed) { $('stepHist').classList.remove('collapsed'); $('stepLog').classList.remove('collapsed'); }
+  // Metadata Types to Scan opens whenever step 2 does; it can still be closed by hand after that.
+  if (id === 'step2' && !collapsed) $('typesDetails').open = true;
   updateSummaries();
 }
 
@@ -1598,7 +1845,16 @@ function updateSummaries() {
   $('sum2').textContent = `Metadata Scan: ${selectedTypes().length} types` + (S.items.length ? ` · ${S.items.length} components found` : ' · not scanned yet');
   const types = new Set([...S.selected.values()].map(m => m.type)).size;
   $('sum3').textContent = `Package Name: ${$('pkgName').value || '—'} · Selected Components: ${S.selected.size} · ${types} types`;
-  $('sum4').textContent = S.pkg ? `${S.pkg.name} → ${orgLabel(tgt)}` : '';
+  // The last result for this package and target, as a pill: Validation: Succeeded, Deploy: Failed, and so on.
+  const last = jobFor(S.pkg, tgt);
+  let status = '';
+  if (last) {
+    const st = !last.finished ? 'In Progress' : last.status === 'SucceededPartial' ? 'Partly Succeeded' : last.status || 'Unknown';
+    const cls = st === 'Succeeded' ? 'upd' : st === 'In Progress' ? 'new' : st === 'Partly Succeeded' ? 'warn' : 'fail';
+    status = ` <span class="badge status ${cls}">${{ validate: 'Validation', deploy: 'Deploy', quick: 'Quick Deploy', rollback: 'Rollback' }[last.mode]}: ${esc(st)}</span>` +
+      (last.mode === 'validate' && st === 'Succeeded' && S.validation?.id === last.id ? ' Quick Deploy ready' : '');
+  }
+  $('sum4').innerHTML = S.pkg ? `${esc(S.pkg.name)} → ${esc(orgLabel(tgt))}${status}` : '';
   const active = S.packages.filter(p => !p.archived).length;
   $('sumHist').textContent = `${active} package${active === 1 ? '' : 's'}`;
 }
@@ -1635,13 +1891,18 @@ function wire() {
   $('btnLogin').onclick = doLogin;
   $('btnLogout').onclick = doLogout;
 
-  $('typeGrid').addEventListener('change', updateTypeCount);
+  $('typeGrid').addEventListener('change', e => {
+    if (e.target.id === 'expAll') setSiteTypes(e.target.checked);
+    else if (e.target.matches('input')) syncTypeBoxes(e.target);
+    updateTypeCount();
+  });
   $('typeGrid').addEventListener('click', e => {
+    if (e.target.id === 'btnExpPick') { e.preventDefault(); store.set('expPick', !expPick()); renderTypeGrid(); return; }
     const g = e.target.dataset?.group; if (!g) return;
     e.preventDefault();
-    const boxes = [...$('typeGrid').querySelectorAll('input')].filter(i => TYPE_GROUPS[g].includes(i.value));
+    const boxes = typeBoxes().filter(i => TYPE_GROUPS[g].includes(i.value));
     const on = !boxes.every(b => b.checked);
-    boxes.forEach(b => b.checked = on); updateTypeCount();
+    boxes.forEach(b => { b.checked = on; syncTypeBoxes(b); }); updateTypeCount();
   });
   $('extraTypes').oninput = updateTypeCount;
   $('btnScan').onclick = scan;
@@ -1668,8 +1929,17 @@ function wire() {
     selectionChanged();
   };
   $('siteChips').onclick = e => {
-    const i = e.target.dataset.site; if (i == null) return;
-    S.siteGroups[i].members.filter(m => m.type !== 'SiteDotCom').forEach(addSel);
+    const b = e.target.closest('[data-site]'); if (!b) return;
+    const g = S.siteGroups[b.dataset.site];
+    g.members.forEach(addSel);
+    // Say what was left out, or what couldn't be told apart, where the person is looking.
+    const note = $('siteNote');
+    const said = g.left.length
+      ? `${esc(g.name)} is an ${g.kind === 'Aura' ? 'Aura' : 'LWR'} site, so ${g.left.map(m => esc(key(m))).join(', ')} ${g.left.length === 1 ? 'was' : 'were'} left out (${g.kind === 'Aura' ? 'LWR' : 'Aura'} only).`
+      : g.mixed ? `Both Aura and LWR bundles matched ${esc(g.name)}, so the kind is unknown and all were added. Remove the bundle that belongs to a different site.` : '';
+    note.className = 'notice small ' + (g.mixed ? 'warn' : 'info');
+    note.innerHTML = said; note.hidden = !said;
+    log(`Added ${g.name}${g.kind ? ` (${g.kind} site)` : ''}: ${g.members.length} components.` + (g.left.length ? ` Left out: ${g.left.map(key).join(', ')}.` : ''));
     selectionChanged();
   };
 
@@ -1680,7 +1950,26 @@ function wire() {
   $('btnDownloadXml').onclick = downloadXml;
 
   $('testLevel').onchange = onTestLevel;
-  $('btnFindTests').onclick = findTests;
+  $('btnChooseTests').onclick = chooseTests;
+  $('testSearch').oninput = renderTestList;
+  $('testSuggestedOnly').onchange = renderTestList;
+  $('testList').addEventListener('change', e => {
+    const n = e.target.dataset?.test; if (!n) return;
+    if (e.target.checked) S.testPick.picked.add(n); else S.testPick.picked.delete(n);
+    $('testPicked').textContent = `${S.testPick.picked.size} picked`;
+  });
+  $('testList').addEventListener('click', e => {
+    if (!e.target.dataset?.tickSuggested) return;
+    e.preventDefault();
+    S.testPick.rows.filter(r => r.suggested).forEach(r => S.testPick.picked.add(r.name));
+    renderTestList();
+  });
+  $('testCancel').onclick = () => $('testDlg').close();
+  $('testOk').onclick = () => {
+    $('tests').value = [...S.testPick.picked].join(', ');
+    $('testDlg').close();
+    updateDeployButtons();
+  };
   $('btnValidate').onclick = () => startJob('validate');
   $('btnQuick').onclick = () => startJob('quick');
   $('btnDeploy').onclick = () => startJob('deploy');

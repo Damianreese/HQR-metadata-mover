@@ -6,6 +6,9 @@ templates.json.bak
 # Recreated by the tool on first run.
 .sf-workspace/
 
+# Data folders for the dev servers in .claude/launch.json (packages and logs from testing).
+.dev-data/
+
 # Built downloads (build.ps1 makes them; attach them to a GitHub Release instead).
 *.zip
 dist/

@@ -51,14 +51,18 @@ you (or your IT department) can read before running it.
    the Salesforce login page. Each org is labeled Sandbox, Developer Edition or **PRODUCTION**. **Rename** gives an org a
    friendlier nickname.
 2. **Find Changes.** Click **Scan Orgs**, then narrow the list with **Filter Results**. **Target newer ⚠** means someone
-   changed that component in the target after your change, and deploying would overwrite it. The **Experience Sites**
-   buttons add a whole site. Add the site's flows, profiles and other pieces yourself.
+   changed that component in the target after your change, and deploying would overwrite it. Under **Experience Sites
+   Found in Scan**, each button adds a whole site. Add the site's flows, profiles and other pieces yourself.
 3. **Package.** Check the selection, name the package and click **Build Package from Source**. Anything the scan didn't
    list can be added by hand as `Type: Name`.
 4. **Validate & Deploy.**
    - **Validate** checks the deploy without changing anything. With tests, a passed validation enables **Quick Deploy**
      for 10 days.
    - **Deploy** makes the changes. Production deploys ask you to type `DEPLOY`.
+   - With **Run specified tests**, **Choose Tests…** lists the target's own test classes (not managed-package ones)
+     plus any in the package. Tests for the package's Apex are suggested: the package's own tests and tests named for
+     one of its classes start ticked, and tests whose code uses one are listed for you to tick. Each Apex class and
+     trigger in the package needs 75% coverage from the tests you pick.
    - Always validate against production before deploying there.
 
 Finished steps shrink to a one-line summary. Click one to open it again.
@@ -89,6 +93,24 @@ existed and removes what the deploy added.
 ### Experience Cloud sites
 
 - Deploy the site's Network, CustomSite and bundle together (the site button does this). Leave `SiteDotCom` out.
+- In **Metadata Types to Scan**, the Experience Cloud box starts as one checkbox, **All Experience Site Types**. It
+  scans every site type except `SiteDotCom`, and the site buttons after the scan do the picking. Each site's generated
+  static resource is found either way, so `StaticResource` (under Code) only needs ticking to list every static resource.
+  The site buttons use the whole scan, not just what **Filter Results** shows. Warnings about site
+  types that couldn't be listed go to the Activity Log, unless they leave a site's kind unknown. Click **Show Types** to
+  pick the types yourself, and **Hide Types** to go back. The app remembers which you chose.
+- A site is either **LWR** or **Aura**, and each kind has its own bundle: `DigitalExperienceBundle` and
+  `DigitalExperienceConfig` for LWR, `ExperienceBundle` for Aura. The types are badged in the type list and each site
+  button shows the kind it found. The button only adds the bundle that matches the site, tells you if it left one out,
+  and never adds `SiteDotCom`. If it can't tell the kind, it says so and adds everything it matched.
+- When one site's name starts with another's (Partner Portal and Partner Portal Archive), the site button gives each
+  component to the site with the longer matching name.
+- The CustomSite points at a generated static resource (its name contains `_sf_default_cdn_`). If it isn't in the
+  package, validation fails on the CustomSite and then on the Network, branding, navigation menus and site config
+  that depend on it. Scanning lists these resources whenever Network or CustomSite is ticked, so the site button adds
+  them. After a build, a warning offers **Add to Package** if one is still missing.
+- A navigation menu belongs to one site's Network. Don't add another site's menu to this package, or validation says
+  that Network isn't found.
 - If the site doesn't exist in the target yet and the deploy fails, create it there with the same name and URL first,
   then deploy again.
 - A site names its site admin and guest record owner by username, and sandbox usernames differ per org. If that user

@@ -2,10 +2,11 @@
   HQR Metadata Mover - local server. House of Quintanilla-Reese LLC - MIT License
   Wraps the Salesforce CLI (sf) and serves the UI at http://localhost:<port>/ (this PC only).
   Start it from the HQR Metadata Mover shortcut, or:
-    powershell -NoProfile -ExecutionPolicy Bypass -File server.ps1 [-Port 8770] [-NoBrowser] [-DataDir <folder>] [-IdleMinutes 10]
+    powershell -NoProfile -ExecutionPolicy Bypass -File server.ps1 [-Port 8770] [-NoBrowser] [-DataDir <folder>] [-IdleMinutes 10] [-Demo]
   It opens in its own Chrome or Edge app window, and stops by itself once no window has been open for -IdleMinutes.
+  -Demo always opens the page's demo mode: sample orgs and data, and nothing is sent to Salesforce.
 #>
-param([int]$Port = 8770, [switch]$NoBrowser, [string]$DataDir = '', [int]$IdleMinutes = 10)
+param([int]$Port = 8770, [switch]$NoBrowser, [string]$DataDir = '', [int]$IdleMinutes = 10, [switch]$Demo)
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -96,7 +97,8 @@ public static bool Focus(string title) {
 }
 '@
     }
-    [HQR.MMWin]::Focus($AppName)
+    # A demo window's title ends in (Demo), so a demo and the real app never bring up each other's window.
+    [HQR.MMWin]::Focus($(if ($Demo) { "$AppName (Demo)" } else { $AppName }))
   } catch { $false }
 }
 
@@ -277,6 +279,30 @@ function Get-PackageZip([string]$Name) {
   if ($zip) { $zip.FullName } else { $null }
 }
 
+# A CustomSite's serverIsDown names a static resource (for Experience sites, a generated ..._sf_default_cdn_... copy).
+# When the retrieved package doesn't carry it, the deploy fails on the CustomSite and on everything that depends on
+# it (Network, branding, menus, site config). Emits the resources a site needs that the package lacks.
+function Get-MissingSiteResources([string]$ContentsDir) {
+  $files = @(Get-ChildItem -Path $ContentsDir -Recurse -File)
+  $have = @($files | Where-Object { $_.Directory.Name -eq 'staticresources' } | ForEach-Object { $_.Name -replace '\.resource(-meta\.xml)?$', '' })
+  foreach ($f in @($files | Where-Object { $_.Extension -eq '.site' -and $_.Directory.Name -eq 'sites' })) {
+    $m = [regex]::Match([IO.File]::ReadAllText($f.FullName), '<serverIsDown>([^<]+)</serverIsDown>')
+    if (-not $m.Success) { continue }
+    $res = $m.Groups[1].Value.Trim()
+    if ($res -and ($have -notcontains $res)) { @{ site = $f.BaseName; resource = $res } }
+  }
+}
+
+# For the Choose Tests picker. A class is a test class when it has testMethod or two or more @isTest (the class and at
+# least one method). A lone @isTest marks a test helper, such as a data factory, which has no tests to run.
+function Test-IsTestClass([string]$Body) {
+  ($Body -match '(?i)\btestmethod\b') -or ([regex]::Matches($Body, '(?i)@istest\b').Count -ge 2)
+}
+# Which of the package's other Apex classes and triggers a test's code mentions (Apex names ignore case).
+function Get-TestMentions([string]$Body, [string[]]$Names, [string]$Self) {
+  @($Names | Where-Object { $_ -ne $Self -and $Body -match ('(?i)\b' + $_ + '\b') })
+}
+
 # Returns what to deploy for a package: its zip, or a fixed-up copy when it has a CustomSite whose site admin or
 # guest record owner is a username that doesn't exist in the target (sandbox usernames differ per org). Those are
 # mapped to the same user in the target where one exists, otherwise to the target's connected user.
@@ -378,7 +404,8 @@ function Send-Response($Ctx, [int]$Code, [string]$Type, [string]$Text) {
   $Ctx.Response.ContentType = "$Type; charset=utf-8"
   $Ctx.Response.Headers['Cache-Control'] = 'no-store'
   $Ctx.Response.ContentLength64 = $bytes.Length
-  $Ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
+  # A HEAD request (a tool checking the server is up) gets the headers only: writing a body to it throws.
+  if ($Ctx.Request.HttpMethod -ne 'HEAD') { $Ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length) }
   $Ctx.Response.OutputStream.Close()
 }
 function Send-Json($Ctx, $Obj, [int]$Code = 200) {
@@ -395,7 +422,12 @@ function Handle-Request($Ctx) {
     Send-Response $Ctx 403 'text/plain' 'Forbidden'; return
   }
   if ($path -eq '/' -or $path -eq '/index.html') {
-    $html = [IO.File]::ReadAllText((Join-Path $Root 'index.html'), $Utf8).Replace('{{TOKEN}}', $Token)
+    # -Demo: send the page to its demo mode, where it answers every API call itself.
+    if ($Demo -and $req.Url.Query -notmatch '(^\?|&)demo(=|&|$)') {
+      $Ctx.Response.Headers['Cache-Control'] = 'no-store'
+      $Ctx.Response.Redirect('/?demo'); $Ctx.Response.Close(); return
+    }
+    $html =[IO.File]::ReadAllText((Join-Path $Root 'index.html'), $Utf8).Replace('{{TOKEN}}', $Token)
     Send-Response $Ctx 200 'text/html' $html; return
   }
   if (-not $path.StartsWith('/api/')) { Send-Response $Ctx 404 'text/plain' 'Not found'; return }
@@ -500,10 +532,46 @@ function Handle-Request($Ctx) {
       $r = Invoke-Sf @('project', 'retrieve', 'start', '--manifest', $manifest, '--target-metadata-dir', (Join-Path $dir 'retrieved'),
         '--zip-file-name', 'unpackaged.zip', '--target-org', $org, '--wait', '60', '--json') 3900
       $zip = Get-PackageZip $name
+      $missingRes = @()
       if ($zip) {
         try { Expand-Archive -Path $zip -DestinationPath (Join-Path $dir 'contents') -Force } catch { Write-Log "Could not unzip for browsing: $($_.Exception.Message)" 'Yellow' }
+        try { $missingRes = @(Get-MissingSiteResources (Join-Path $dir 'contents')) } catch { Write-Log "Could not check the site's static resources: $($_.Exception.Message)" 'Yellow' }
       }
-      Send-Json $Ctx @{ ok = [bool]$zip; zip = $zip; dir = $dir; raw = $r.Out; err = $r.Err }
+      Send-Json $Ctx @{ ok = [bool]$zip; zip = $zip; dir = $dir; raw = $r.Out; err = $r.Err; missingResources = $missingRes }
+      return
+    }
+    '/api/tests' {
+      # The org's own test classes (managed-package tests can't be picked for RunSpecifiedTests), plus the package's
+      # test classes, which may not be in the org yet. Only names and mentions go back to the page, not the code.
+      $org = Assert-Org $b.org
+      $ver = Assert-Version $b.apiVersion
+      $names = @(@($b.names) | Where-Object { $_ } | Select-Object -First 500 | ForEach-Object { Assert-Match $_ '^\w{1,80}$' 'class name' })
+      $tests = @{}
+      $scanned = 0
+      $q = [uri]::EscapeDataString("SELECT Name, Body FROM ApexClass WHERE NamespacePrefix = null AND Status = 'Active' ORDER BY Name")
+      $next = "/services/data/v$ver/query?q=$q"
+      while ($next) {
+        $j = Get-OrgJson $org $next
+        foreach ($c in @($j.records)) {
+          $scanned++
+          if (Test-IsTestClass $c.Body) {
+            $tests[$c.Name.ToLower()] = @{ name = $c.Name; inOrg = $true; inPackage = $false; mentions = @(Get-TestMentions $c.Body $names $c.Name) }
+          }
+        }
+        $next = if ($j.done) { $null } else { $j.nextRecordsUrl }
+      }
+      if ($b.pkg) {
+        $dir = Join-Path (Join-Path $PkgRoot (Assert-PkgName $b.pkg)) 'contents'
+        if (Test-Path $dir) {
+          foreach ($f in @(Get-ChildItem -Path $dir -Recurse -File | Where-Object { $_.Extension -eq '.cls' -and $_.Directory.Name -eq 'classes' })) {
+            $body = [IO.File]::ReadAllText($f.FullName, $Utf8)
+            if (-not (Test-IsTestClass $body)) { continue }
+            $k = $f.BaseName.ToLower()
+            $tests[$k] = @{ name = $f.BaseName; inOrg = $tests.ContainsKey($k); inPackage = $true; mentions = @(Get-TestMentions $body $names $f.BaseName) }
+          }
+        }
+      }
+      Send-Json $Ctx @{ tests = @($tests.Values | Sort-Object { $_.name }); scanned = $scanned }
       return
     }
     '/api/deploy' {
