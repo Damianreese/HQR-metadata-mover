@@ -444,7 +444,9 @@ function Handle-Request($Ctx) {
     '/api/health' {
       # 'stale' tells the page that server.ps1 changed after this server started, so it needs a restart.
       $stale = (Get-Item (Join-Path $Root 'server.ps1')).LastWriteTime -gt $script:StartedAt
-      Send-Json $Ctx @{ sf = [bool]$SfPath; sfPath = $SfPath; sfVersion = $script:SfVersion; packagesDir = $PkgRoot; dataDir = $DataDir; version = $Version; stale = $stale }
+      # 'store' is true when this copy was installed from the Microsoft Store (Store apps live under WindowsApps).
+      $store = $Root -like '*\WindowsApps\*'
+      Send-Json $Ctx @{ sf = [bool]$SfPath; sfPath = $SfPath; sfVersion = $script:SfVersion; packagesDir = $PkgRoot; dataDir = $DataDir; version = $Version; stale = $stale; store = $store }
       return
     }
     '/api/orgs' {
@@ -716,6 +718,12 @@ function Handle-Request($Ctx) {
       # Links open in the person's normal browser, where they're signed in to Salesforce, not in the app window.
       $u = Assert-Match $b.url '^(https?://|mailto:)[^\s"]{1,4000}$' 'link'
       Start-Process $u
+      Send-Json $Ctx @{ ok = $true }
+      return
+    }
+    '/api/openstore' {
+      # Opens this app's page in the Microsoft Store app, which shows Update when a newer version is out.
+      Start-Process 'ms-windows-store://pdp/?ProductId=9NWW2QK6GMG1'
       Send-Json $Ctx @{ ok = $true }
       return
     }

@@ -173,6 +173,19 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
 .menu .sep { height: 1px; background: var(--line); margin: 6px 4px; }
 .btn-share { display: inline-flex; align-items: center; gap: 7px; }
 .btn-share svg { width: 16px; height: 16px; color: var(--accent); }
+/* App version in the header: opens the Store (or downloads page). Gets louder 30 days after it was last used. */
+button.verbtn { flex: none; white-space: nowrap; min-height: 0; padding: 1px 8px; border: 0; border-radius: 999px; font-size: 12px; background: var(--code); color: var(--muted); }
+button.verbtn:hover:not(:disabled) { color: var(--accent); }
+/* The Salesforce CLI badge is a button too (opens the CLI download page), on its own 60-day timer. */
+button.sfbtn { flex: none; white-space: nowrap; min-height: 0; padding: 1px 8px; border: 0; border-radius: 999px; font-size: 12px; }
+button.sfbtn:hover:not(:disabled) { text-decoration: underline; }
+button.verbtn.due, button.verbtn.due:hover:not(:disabled), button.sfbtn.due, button.sfbtn.due:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); font-weight: 600; text-decoration: none; }
+button.verbtn.due:hover, button.sfbtn.due:hover { filter: brightness(1.12); }
+button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: 1px; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .25; } }
+.updhint { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; font-size: 12px; color: var(--muted); }
+.updhint button { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; font-weight: 550; }
+.updhint button:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -181,7 +194,8 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" rx="2"/><rect x="12.5" y="12.5" width="9" height="9" rx="2"/><path d="M14.5 5H17a3 3 0 0 1 3 3v1.5M17.6 7.6 20 10l2.4-2.4M9.5 19H7a3 3 0 0 1-3-3v-1.5M6.4 16.4 4 14l-2.4 2.4"/></svg>
     <h1><span class="hqr">HQR</span> Metadata Mover</h1>
   </div>
-  <span id="sfStatus" class="badge">checking sf…</span>
+  <button id="verBtn" class="verbtn" hidden></button>
+  <button id="sfStatus" type="button" class="badge sfbtn">checking sf…</button>
   <span class="sp"></span>
   <button id="btnStop" class="danger" title="Stop the local server">Stop Server</button>
 </header>
@@ -773,21 +787,95 @@ function parseSf(r) {
   return JSON.parse(raw.slice(i));
 }
 
+/* ---------------- Update nudge ---------------- */
+// The Store can't be told to push an update, so the version in the header opens the app's Store page
+// (zip and Mac copies open the downloads page). 30 days after it was last clicked, or since the version
+// last changed (an update installed), it turns blue and an "Update HQR Metadata Mover" hint shows with
+// scans and deploys. Clicking either one, or a new version, starts the 30 days over.
+// The Salesforce CLI badge works the same way on a 60-day timer: the CLI ships weekly, so a shorter one
+// would be noise. It only turns blue in the header; it never adds a hint.
+const STORE_ID = '9NWW2QK6GMG1';
+const STORE_WEB_URL = `https://apps.microsoft.com/detail/${STORE_ID}`;
+const DOWNLOADS_URL = 'https://www.quintanillareese.com/downloads/';
+const SF_DOWNLOAD_URL = 'https://developer.salesforce.com/tools/salesforcecli';
+const NUDGE_KEY = 'hqrmm.updateNudge', NUDGE_DAYS = 30;
+const SF_NUDGE_KEY = 'hqrmm.sfUpdateNudge', SF_NUDGE_DAYS = 60;
+// ?nudge in the address shows both reminders now, to see how they look without waiting.
+const FORCE_NUDGE = new URLSearchParams(location.search).has('nudge');
+const UPD = { store: false, due: false };
+const SFUPD = { version: '', due: false };
+
+function readNudge(k = NUDGE_KEY) { try { return JSON.parse(localStorage.getItem(k)) || null; } catch { return null; } }
+function writeNudge(v, k = NUDGE_KEY) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+// True once `days` have passed since the version last changed or the reminder was last clicked.
+function nudgeDue(k, version, days) {
+  let n = readNudge(k);
+  if (!n || n.version !== version) { n = { version, since: Date.now() }; writeNudge(n, k); }
+  return FORCE_NUDGE || Date.now() - n.since >= days * 864e5;
+}
+
+function initUpdateNudge(h) {
+  UPD.store = !!h.store; UPD.version = h.version;
+  UPD.due = nudgeDue(NUDGE_KEY, h.version, NUDGE_DAYS);
+  renderVerBtn();
+}
+
+function initSfNudge(sfVersion) {
+  SFUPD.version = sfVersion;
+  SFUPD.due = nudgeDue(SF_NUDGE_KEY, sfVersion, SF_NUDGE_DAYS);
+  renderSfBtn();
+}
+
+function renderSfBtn() {
+  const b = $('sfStatus');
+  b.classList.toggle('due', SFUPD.due);
+  b.textContent = SFUPD.version + (SFUPD.due ? ' · Update CLI' : '');
+  b.title = 'Open the Salesforce CLI download page' + (SFUPD.due ? ' (it gets new versions weekly)' : '');
+}
+
+function openSfUpdatePage() {
+  if (SFUPD.version) { writeNudge({ version: SFUPD.version, since: Date.now() }, SF_NUDGE_KEY); SFUPD.due = false; renderSfBtn(); }
+  api('/api/openurl', { url: SF_DOWNLOAD_URL }).catch(() => window.open(SF_DOWNLOAD_URL, '_blank', 'noopener'));
+}
+
+function renderVerBtn() {
+  const b = $('verBtn');
+  b.hidden = false;
+  b.classList.toggle('due', UPD.due);
+  b.textContent = 'v' + UPD.version + (UPD.due ? ' · Check for Update' : '');
+  b.title = UPD.store ? 'Open HQR Metadata Mover in the Microsoft Store to check for an update'
+    : 'Open the HQR Metadata Mover downloads page to check for a newer version';
+}
+
+// Shown next to scan progress and running deploys, only when the nudge is due.
+function updateHintHtml() {
+  return UPD.due ? `<span class="updhint"><button type="button" class="upd-go">Update HQR Metadata Mover</button> - New features may be available!</span>` : '';
+}
+
+function openUpdatePage() {
+  writeNudge({ version: UPD.version, since: Date.now() });
+  UPD.due = false; renderVerBtn();
+  document.querySelectorAll('.updhint').forEach(e => e.remove());
+  const web = UPD.store ? STORE_WEB_URL : DOWNLOADS_URL;
+  (UPD.store ? api('/api/openstore', {}) : api('/api/openurl', { url: web })).catch(() => window.open(web, '_blank', 'noopener'));
+}
+
 /* ---------------- Orgs ---------------- */
 
 async function loadHealth() {
   try {
     const h = await api('/api/health');
-    $('sfStatus').textContent = h.sf ? (h.sfVersion.split(' ')[0] || 'sf ready') : 'sf not found';
-    $('sfStatus').className = 'badge ' + (h.sf ? 'sbx' : 'prod');
+    $('sfStatus').className = 'badge sfbtn ' + (h.sf ? 'sbx' : 'prod');
+    if (h.sf) initSfNudge(h.sfVersion.split(' ')[0] || 'sf ready');
+    else { $('sfStatus').textContent = 'sf not found'; $('sfStatus').title = 'Open the Salesforce CLI download page'; }
     $('sfMissing').hidden = h.sf;
     if (h.stale) $('staleBanner').hidden = false;
-    if (h.version) $('verLabel').textContent = 'v' + h.version;
+    if (h.version) { $('verLabel').textContent = 'v' + h.version; initUpdateNudge(h); }
     if (h.dataDir) { const sep = h.dataDir.includes('\\') ? '\\' : '/'; $('openData').textContent = h.dataDir.replace(/^.*[\\/](Documents|OneDrive[^\\/]*[\\/]Documents)[\\/]/i, 'Documents' + sep); }
     return h.sf;
   } catch (e) {
     $('sfStatus').textContent = 'server not reachable';
-    $('sfStatus').className = 'badge prod';
+    $('sfStatus').className = 'badge sfbtn prod';
     return false;
   }
 }
@@ -1108,7 +1196,7 @@ async function runQueries(org, ver, queries, progress, warnings) {
 }
 
 async function listOrg(org, ver, types, label, warnings) {
-  const status = (phase, d, t) => $('scanStatus').innerHTML = `<span class="spin"></span> ${esc(label)}: ${phase} ${d}/${t}`;
+  const status = (phase, d, t) => $('scanStatus').innerHTML = `<span class="spin"></span> ${esc(label)}: ${phase} ${d}/${t}${updateHintHtml()}`;
   const plain = types.filter(t => !FOLDERED[t]).map(t => ({ type: t }));
   const folderQs = types.filter(t => FOLDERED[t]).flatMap(t => FOLDERED[t].map(ft => ({ type: ft, pkgType: t, isFolder: true })));
   const items = await runQueries(org, ver, plain, (d, t) => status('types', d, t), warnings);
@@ -1157,7 +1245,8 @@ async function scan() {
       S.scannedTarget = tgt;
       warnings.push(...tw.map(w => 'Target – ' + w));
     }
-    $('scanStatus').textContent = `${S.items.length} components in source · API ${ver} · ${Math.round((Date.now() - t0) / 1000)}s`;
+    // The update hint stays after the scan so there's time to notice it (it goes once clicked).
+    $('scanStatus').innerHTML = esc(`${S.items.length} components in source · API ${ver} · ${Math.round((Date.now() - t0) / 1000)}s`) + updateHintHtml();
     log(`Scanned ${S.items.length} source components across ${types.length} types.`);
     // With the Experience Cloud types hidden, the site types were scanned without being picked, so their warnings only
     // show when they matter: a site bundle type couldn't be listed and a site's kind is unknown. The rest go to the log.
@@ -1625,6 +1714,7 @@ function renderJob(job, d) {
       ${ok || bad ? '' : '<span class="spin"></span> '}<strong>${title}: ${esc(d.status)}</strong>${d.stateDetail ? ' · ' + esc(d.stateDetail) : ''}
       · ${elapsed}s · <span class="small">${esc(job.id)}</span>
       ${setupLink ? ` · <a href="${esc(setupLink)}" target="_blank" rel="noopener">View in Setup</a>` : ''}
+      ${ok || bad ? '' : updateHintHtml()}
       ${d.errorMessage ? `<div style="margin-top:6px">${esc(d.errorMessage)}</div>` : ''}
     </div>
     <div class="progress"><span>Components</span><div class="bar ${n(d.numberComponentErrors) ? 'bad' : ''}"><div style="width:${pct(n(d.numberComponentsDeployed) + n(d.numberComponentErrors), n(d.numberComponentsTotal))}%"></div></div>
@@ -2048,6 +2138,11 @@ function wire() {
   }, true);
   // Checking in tells the server a window is still open; it stops on its own 10 minutes after the last one closes.
   pingTimer = setInterval(() => api('/api/ping', {}).catch(() => {}), 30000);
+
+  // Version badge and the "Update HQR Metadata Mover" hint both open the Store / downloads page.
+  $('verBtn').onclick = openUpdatePage;
+  $('sfStatus').onclick = openSfUpdatePage;
+  document.addEventListener('click', e => { if (e.target.closest('.upd-go')) openUpdatePage(); });
 
   // Footer: open the data folder, and the share menu.
   $('openData').onclick = e => { e.preventDefault(); api('/api/open', {}).catch(err => uiAlert(err.message)); };
