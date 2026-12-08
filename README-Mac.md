@@ -22,7 +22,7 @@ If macOS says the file "can't be opened", run this once in Terminal from the unz
 ## Using it
 
 Same tabs as the Windows version: Connect Salesforce Orgs, Find Metadata Changes, Scan Results, Build Package,
-Validate & Deploy, Sandbox Refresh Report and Activity History (Package History, rollback and the Activity Log).
+Validate & Deploy, Sandbox Refresh and History (Package History, rollback and the Activity Log).
 See the Windows README for the full walkthrough, including the Experience Cloud notes.
 
 ## Your files
