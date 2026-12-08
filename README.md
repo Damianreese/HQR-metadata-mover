@@ -49,15 +49,18 @@ you (or your IT department) can read before running it.
 
 ## Using it
 
-1. **Orgs.** Pick the source (where you made changes) and the target. **Connect an Org…** logs in to a new one through
+The steps are tabs along the top. The Source and Target you picked show under them on every tab.
+
+1. **Connect Salesforce Orgs.** Pick the source (where you made changes) and the target. **Connect an Org…** logs in to a new one through
    the Salesforce login page. Each org is labeled Sandbox, Developer Edition or **PRODUCTION**. **Rename** gives an org a
    friendlier nickname.
-2. **Find Changes.** Click **Scan Orgs**, then narrow the list with **Filter Results**. **Target newer ⚠** means someone
+2. **Find Metadata Changes.** Tick the types to look for and click **Scan Orgs**.
+3. **Scan Results.** Narrow the list with **Filter Results**. **Target newer ⚠** means someone
    changed that component in the target after your change, and deploying would overwrite it. Under **Experience Sites
    Found in Scan**, each button adds a whole site. Add the site's flows, profiles and other pieces yourself.
-3. **Package.** Check the selection, name the package and click **Build Package from Source**. Anything the scan didn't
+4. **Build Package.** Check the selection, name the package and click **Build Package from Source**. Anything the scan didn't
    list can be added by hand as `Type: Name`.
-4. **Validate & Deploy.**
+5. **Validate & Deploy.**
    - **Validate** checks the deploy without changing anything. With tests, a passed validation enables **Quick Deploy**
      for 10 days.
    - **Deploy** makes the changes. Production deploys ask you to type `DEPLOY`.
@@ -70,7 +73,7 @@ you (or your IT department) can read before running it.
 Finished steps shrink to a one-line summary. Click one to open it again.
 
 **Package History** lists every package you built and how each deploy went. To move a package to the next org, pick
-that org as the target in step 1, click **Use for Deploy** on the package, then Validate and Deploy. **Archive** hides
+that org as the target under Connect Salesforce Orgs, click **Use for Deploy** on the package, then Validate and Deploy. **Archive** hides
 packages you won't reuse, and **Delete** removes one for good.
 
 **When you're done,** close the window. HQR Metadata Mover stops by itself 10 minutes later, or right away if you click
@@ -85,9 +88,10 @@ also opens the Salesforce login page there.
 A refresh replaces everything in a sandbox with a copy of the org it was made from, usually production. The
 **Sandbox Refresh Report** lists what would be lost, so you can tell the right people and save it first.
 
-1. In step 1, pick the sandbox that's going to be refreshed as the **Source** and the org it's refreshed from as the
-   **Target**. In step 2, tick the types to check under **Metadata Types to Scan**.
-2. Open **Sandbox Refresh Report**. It reads the date of the sandbox's last refresh from the Target. If it can't
+1. Under **Connect Salesforce Orgs**, pick the sandbox that's going to be refreshed as the **Source** and the org it's refreshed from as the
+   **Target**. Under **Find Metadata Changes**, tick the types to check under **Metadata Types to Scan**.
+2. Open the **Sandbox Refresh Report** tab (with a sandbox and production picked, **Skip to Sandbox Refresh Report**
+   on the first tab goes straight there). It reads the date of the sandbox's last refresh from the Target. If it can't
    (your login there may not be allowed to see sandboxes, or the sandbox was copied from a different org), enter the
    date yourself: Setup › Sandboxes in production shows it.
 3. Click **Run Report**. Each component changed in the sandbox since that date goes in one of four groups:
@@ -98,6 +102,8 @@ A refresh replaces everything in a sandbox with a copy of the org it was made fr
      change in the Target looks the same. Types the Target couldn't list are here too.
    - **Safe:** already in the Target: the same last-modified time in both orgs, or Package History shows this version
      deployed there.
+   Each row also shows the component's Target Status from Scan Results (New, Update, In Sync or Target Newer ⚠) and,
+   under **Why**, how the two orgs' copies compare.
 4. The list is grouped by who last changed each component. **Copy as Text** (for everyone, or for one person) gives
    you a message to send, and **Download CSV** gives you a spreadsheet. Both hold what's ticked under **Show**.
 5. **Back Up At-Risk Components…** retrieves them from the sandbox into a package named `Refresh-Backup-…`, kept in
@@ -108,8 +114,8 @@ A refresh replaces everything in a sandbox with a copy of the org it was made fr
   sandbox-only setup such as email deliverability, Named Credential endpoints and integration logins.
 - "Last Changed By" is whoever last saved or deployed the component in the sandbox, who may not be its author.
 - Managed-package components are left out.
-- A scan of the same two orgs and types from step 2 is reused. **Rescan** scans again.
-- The comparison goes by last-modified dates, like Find Changes. Contents are not compared.
+- A scan of the same two orgs and types from Find Metadata Changes is reused. **Rescan** scans again.
+- The comparison goes by last-modified dates, like Scan Results. Contents are not compared.
 
 ### Rollback
 

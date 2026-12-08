@@ -22,7 +22,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
-header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--card); }
 header h1 { font-size: 17px; margin: 0; font-weight: 650; }
 header .sp { flex: 1; }
 main { max-width: 1240px; margin: 0 auto; padding: 18px 16px 60px; display: grid; gap: 16px; }
@@ -73,17 +73,21 @@ label.chk input { margin: 0; }
 .sideform { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .sideform input, .sideform select { width: 100%; }
 @media (max-width: 900px) { .step1 { grid-template-columns: 1fr; } }
-.stephead { cursor: pointer; user-select: none; }
-.stephead .chev { margin-left: auto; color: var(--muted); font-size: 13px; transition: transform .15s; }
-.step.collapsed .stephead { margin-bottom: 0; }
-.step.collapsed .stephead .chev { transform: rotate(-90deg); }
-.step.collapsed .stepbody { display: none; }
-.step.collapsed { cursor: pointer; }
-.step.collapsed:hover { border-color: var(--accent); }
+.top { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); }
+.tabs { display: flex; gap: 2px; padding: 0 12px; overflow-x: auto; border-top: 1px solid var(--line); }
+.tabs button { border: none; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 8px 9px 6px; min-height: 38px;
+  display: flex; gap: 7px; align-items: center; white-space: nowrap; color: var(--muted); font-size: 13px; }
+.tabs button:hover { color: var(--text); }
+.tabs button[aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.tabs .num { width: 20px; height: 20px; font-size: 12px; background: var(--code); color: var(--muted); font-weight: 600; }
+.tabs button[aria-selected=true] .num { background: var(--accent); color: var(--accent-ink); }
+.tabs .tabn { font-weight: 400; }
+.tabs .tabn:empty { display: none; }
+.ctx { padding: 5px 20px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); background: var(--bg); }
+.ctx:empty { display: none; }
+main > [data-panel]:not(.on) { display: none; }
 .stepsum { font-weight: 400; font-size: 13px; color: var(--muted); }
-.step:not(.collapsed) .stepsum { display: none; }
 .histrow.archived { opacity: .6; }
-.step.collapsed #selCount { display: none; }
 @media (max-width: 760px) { .orgs { grid-template-columns: 1fr; } }
 .badge.dev { background: var(--accent-soft); color: var(--accent); }
 .badge.fail { background: var(--bad-soft); color: var(--bad); }
@@ -207,6 +211,7 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
 </style>
 </head>
 <body>
+<div class="top">
 <header>
   <div class="brand">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" rx="2"/><rect x="12.5" y="12.5" width="9" height="9" rx="2"/><path d="M14.5 5H17a3 3 0 0 1 3 3v1.5M17.6 7.6 20 10l2.4-2.4M9.5 19H7a3 3 0 0 1-3-3v-1.5M6.4 16.4 4 14l-2.4 2.4"/></svg>
@@ -217,6 +222,17 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
   <span class="sp"></span>
   <button id="btnStop" class="danger" title="Stop the local server">Stop Server</button>
 </header>
+<nav class="tabs" id="tabs" role="tablist" aria-label="Steps">
+  <button type="button" role="tab" data-tab="orgs" aria-selected="true"><span class="num">1</span> Connect Salesforce Orgs</button>
+  <button type="button" role="tab" data-tab="find" aria-selected="false"><span class="num">2</span> Find Metadata Changes</button>
+  <button type="button" role="tab" data-tab="results" aria-selected="false"><span class="num">3</span> Scan Results <span class="badge tabn" id="tabnResults"></span></button>
+  <button type="button" role="tab" data-tab="package" aria-selected="false"><span class="num">4</span> Build Package <span class="badge tabn" id="tabnPackage"></span></button>
+  <button type="button" role="tab" data-tab="deploy" aria-selected="false"><span class="num">5</span> Validate &amp; Deploy</button>
+  <button type="button" role="tab" data-tab="refresh" aria-selected="false"><span class="num">6</span> Sandbox Refresh Report <span class="badge tabn" id="tabnRefresh"></span></button>
+  <button type="button" role="tab" data-tab="history" aria-selected="false"><span class="num">7</span> Activity History <span class="badge tabn" id="tabnHistory"></span></button>
+</nav>
+<div class="ctx" id="sum1"></div>
+</div>
 
 <dialog id="dlg">
   <h3 id="dlgTitle">HQR Metadata Mover</h3>
@@ -255,8 +271,8 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
   </div>
 
   <!-- 1. Orgs -->
-  <section class="card step" id="step1">
-    <h2 class="stephead"><span class="num">1</span> Orgs <span class="stepsum" id="sum1"></span><span class="chev">▾</span></h2>
+  <section class="card on" id="step1" data-panel="orgs">
+    <h2><span class="num">1</span> Connect Salesforce Orgs</h2>
     <div class="stepbody">
     <div class="step1">
     <div class="orgs">
@@ -301,14 +317,15 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
       </div>
     </aside>
     </div>
-    <div class="row" style="margin-top:12px"><button class="primary" data-goto="2">Continue to Find Changes →</button>
-      <button class="link small" id="btnGoRefresh" title="Lists what a sandbox refresh would remove, so it can be saved first">Refreshing a sandbox soon? Open the Sandbox Refresh Report</button></div>
+    <div class="row" style="margin-top:12px"><button class="primary" data-goto="find">Continue to Find Metadata Changes →</button>
+      <button id="btnGoRefresh" disabled>Skip to Sandbox Refresh Report →</button>
+      <span id="goRefreshHint" class="small muted"></span></div>
     </div>
   </section>
 
   <!-- 2. Find changes -->
-  <section class="card step collapsed" id="step2">
-    <h2 class="stephead"><span class="num">2</span> Find Changes <span class="stepsum" id="sum2"></span><span class="chev">▾</span></h2>
+  <section class="card" id="step2" data-panel="find">
+    <h2><span class="num">2</span> Find Metadata Changes</h2>
     <div class="stepbody">
     <div class="row" style="margin-bottom:10px">
       <label class="f">Template
@@ -331,6 +348,14 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
       <button id="btnScan" class="primary">Scan Orgs</button>
       <span id="scanStatus" class="small muted"></span>
     </div>
+    </div>
+  </section>
+
+  <!-- 3. Scan results -->
+  <section class="card" id="stepResults" data-panel="results">
+    <h2><span class="num">3</span> Scan Results <span class="stepsum" id="sum2"></span></h2>
+    <div class="stepbody">
+    <div id="scanEmpty" class="muted small">No scan yet. Pick what to look for under <button class="link" data-goto="find">Find Metadata Changes</button>, then click Scan Orgs.</div>
     <div id="scanWarnings" class="notice warn" style="margin-top:10px" hidden></div>
 
     <div id="scanResults" hidden>
@@ -372,16 +397,16 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
       </div>
       <div id="rowInfo" class="small muted" style="margin-top:6px"></div>
     </div>
-    <div class="row" style="margin-top:12px"><button class="primary" data-goto="3">Continue to Package →</button>
-      <span class="small muted">You can also add components by hand in step 3.</span></div>
+    <div class="row" style="margin-top:12px"><button class="primary" data-goto="package">Continue to Build Package →</button>
+      <span class="small muted">You can also add components by hand there.</span></div>
     </div>
   </section>
 
   <!-- 3. Package -->
-  <section class="card step collapsed" id="step3">
-    <h2 class="stephead"><span class="num">3</span> Package <span id="selCount" class="badge">0 components</span> <span class="stepsum" id="sum3"></span><span class="chev">▾</span></h2>
+  <section class="card" id="step3" data-panel="package">
+    <h2><span class="num">4</span> Build Package <span id="selCount" class="badge">0 components</span></h2>
     <div class="stepbody">
-    <div id="selEmpty" class="muted small">Tick components in step 2, or add them by hand below.</div>
+    <div id="selEmpty" class="muted small">Tick components under Scan Results, or add them by hand below.</div>
     <div id="selHead" class="row" style="justify-content:space-between;margin-bottom:6px" hidden>
       <span class="small muted">Package Components</span>
       <button id="btnClearSel" class="danger small">Clear All</button>
@@ -409,10 +434,10 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
   </section>
 
   <!-- 4. Validate & deploy -->
-  <section class="card step collapsed" id="step4">
-    <h2 class="stephead"><span class="num">4</span> Validate &amp; Deploy <span class="stepsum" id="sum4"></span><span class="chev">▾</span></h2>
+  <section class="card" id="step4" data-panel="deploy">
+    <h2><span class="num">5</span> Validate &amp; Deploy <span class="stepsum" id="sum4"></span></h2>
     <div class="stepbody">
-    <div id="pkgCurrent" class="notice info">No package yet. Build one in step 3, or pick one from Package History.</div>
+    <div id="pkgCurrent" class="notice info">No package yet. Build one under Build Package, or pick one from Package History under Activity History.</div>
     <div class="row" style="margin-top:12px">
       <label class="f">Test Level
         <select id="testLevel">
@@ -438,9 +463,9 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
     </div>
   </section>
 
-  <!-- Sandbox refresh report: its own job, so it has no step number. Uses the Source and Target from step 1. -->
-  <section class="card step collapsed" id="stepRefresh">
-    <h2 class="stephead">Sandbox Refresh Report <span class="stepsum" id="sumRefresh"></span><span class="chev">▾</span></h2>
+  <!-- Sandbox refresh report: its own job. Uses the Source and Target from Connect Salesforce Orgs. -->
+  <section class="card" id="stepRefresh" data-panel="refresh">
+    <h2><span class="num">6</span> Sandbox Refresh Report</h2>
     <div class="stepbody">
     <div class="small muted">A refresh replaces everything in a sandbox with a copy of the org it was made from. This report lists what was changed
       in the sandbox since its last refresh and isn't in that org yet, so you can tell the right people and save a copy first.</div>
@@ -478,7 +503,7 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
       <div id="rfPeople"></div>
       <div id="rfInfo" class="small muted" style="margin-top:8px"></div>
       <div class="notice warn small" style="margin-top:12px"><strong>What this report can't see.</strong> It compares metadata only, for the types ticked under
-        Metadata Types to Scan in step 2. A refresh also replaces records and test data, users, scheduled jobs, and sandbox-only setup such as
+        Metadata Types to Scan under Find Metadata Changes. A refresh also replaces records and test data, users, scheduled jobs, and sandbox-only setup such as
         email deliverability, Named Credential endpoints and integration logins. "Last Changed By" is whoever last saved or deployed the component
         in the sandbox, who may not be its author. A few metadata types don't record a reliable last-modified date.</div>
     </div>
@@ -486,8 +511,8 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
   </section>
 
   <!-- History -->
-  <section class="card step collapsed" id="stepHist">
-    <h2 class="stephead">Package History <span class="stepsum" id="sumHist"></span><span class="chev">▾</span></h2>
+  <section class="card" id="stepHist" data-panel="history">
+    <h2><span class="num">7</span> Package History <span class="stepsum" id="sumHist"></span></h2>
     <div class="stepbody">
     <div class="row small" style="margin-bottom:10px">
       <button id="btnRefreshHist" class="small">Refresh</button>
@@ -498,8 +523,8 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
     </div>
   </section>
 
-  <section class="card step collapsed" id="stepLog">
-    <h2 class="stephead">Activity Log <span class="stepsum"></span><span class="chev">▾</span></h2>
+  <section class="card" id="stepLog" data-panel="history">
+    <h2>Activity Log</h2>
     <div class="stepbody"><div id="log" class="muted"></div></div>
   </section>
 
@@ -596,7 +621,7 @@ const SITE_SCAN_TYPES = [...EXP_TYPES].filter(t => t !== 'SiteDotCom');
 
 const S = {
   orgs: [], info: {}, items: [], targetIndex: null, scanVersion: null, scannedSource: '', scannedTarget: '',
-  scannedTypes: '', scanTime: 0, targetUnlisted: new Set(),
+  scannedTypes: '', scanTime: 0, targetUnlisted: new Set(), tab: 'orgs',
   selected: new Map(), sort: { key: 'lastModifiedDate', dir: -1 },
   pkg: null, validation: null, job: null, pollTimer: null, packages: [],
 };
@@ -1303,7 +1328,7 @@ async function listOrg(org, ver, types, label, warnings) {
   return [...dedup.values()];
 }
 
-// Scan progress shows in step 2, and in the Sandbox Refresh Report too while it is the one scanning.
+// Scan progress shows under Find Metadata Changes, and in the Sandbox Refresh Report too while it is the one scanning.
 function setScanStatus(html) {
   $('scanStatus').innerHTML = html;
   if (RF.scanning) $('rfStatus').innerHTML = html;
@@ -1362,8 +1387,9 @@ async function scan() {
       $('scanWarnings').hidden = false;
     }
     fillByFilter();
-    $('scanResults').hidden = false;
+    $('scanResults').hidden = false; $('scanEmpty').hidden = true;
     updateSummaries();
+    if (!RF.scanning && S.tab === 'find') showTab('results');
     renderRows(); renderSites();
     rfRefreshIfShown();
     return true;
@@ -1595,9 +1621,9 @@ async function buildPackage() {
     S.validation = null;
     renderCurrentPkg();
     await loadHistory();
-    // With warnings, stay on step 3 so they can be read first.
-    if (stay) $('buildResult').querySelector('[data-goto]').onclick = () => goStep(4);
-    else goStep(4);
+    // With warnings, stay on Build Package so they can be read first.
+    if (stay) $('buildResult').querySelector('[data-goto]').onclick = () => showTab('deploy');
+    else showTab('deploy');
   } catch (e) {
     $('buildStatus').textContent = '';
     $('buildResult').innerHTML = `<div class="notice bad">${esc(e.message)}</div>`;
@@ -1620,7 +1646,7 @@ function renderCurrentPkg() {
   $('pkgCurrent').innerHTML = p
     ? `Package <strong>${esc(p.name)}</strong> · ${p.components.length} components · from ${esc(p.sourceLabel || p.sourceOrg || '?')}
        <button class="link" data-open="${esc(p.name)}">Open Folder</button>`
-    : 'No package yet. Build one in step 3, or pick one from Package history.';
+    : 'No package yet. Build one under Build Package, or pick one from Package History under Activity History.';
   applyDefaultTestLevel();
   updateDeployButtons();
 }
@@ -1654,7 +1680,7 @@ function updateDeployButtons() {
   $('btnDeploy').className = next === 'deploy' ? 'primary' : next === 'quick' ? 'ready' : '';
   updateSummaries();
   const info = S.info[tgt], kind = orgKind(info);
-  $('deployHint').textContent = !S.pkg || running || deployed ? '' : !tgt ? 'Pick a target org in step 1.'
+  $('deployHint').textContent = !S.pkg || running || deployed ? '' : !tgt ? 'Pick a target org under Connect Salesforce Orgs.'
     : quickOk ? 'Validation passed. Quick Deploy is available for 10 days.'
     : passed ? 'Validation passed. Deploy when you\'re ready.'
     : $('testLevel').value === 'NoTestRun' ? 'Validate runs a check-only deploy. Quick deploy needs a validation that ran tests.' : '';
@@ -1769,7 +1795,7 @@ async function rollbackTo(pkgName, b) {
   const job = { mode: 'rollback', target: b.target, pkg: pkgName, level, started: Date.now(), finished: false, rolledBack: b.id };
   S.job = job;
   updateDeployButtons();
-  setCollapsed('step4', false);
+  showTab('deploy');
   $('jobBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
   await launchJob(job, { mode: 'rollback', target: b.target, pkg: pkgName, testLevel: level, tests: [], backupId: b.id });
 }
@@ -1845,7 +1871,7 @@ function finishJob(job, d) {
     $('jobBox').insertAdjacentHTML('beforeend', d.status === 'Failed' || d.status === 'Canceled'
       ? '<div class="small muted" style="margin-top:8px">Nothing was changed in the target (a failed deploy is undone automatically), so there\'s nothing to roll back.</div>'
       : `<div class="row" style="margin-top:10px"><button class="danger" data-rollback-pkg="${esc(job.pkg)}" data-rollback-id="${esc(job.backupId)}">Roll Back This Deployment…</button>
-         <span class="small muted">Also available later under Package history.</span></div>`);
+         <span class="small muted">Also available later under Activity History.</span></div>`);
   }
   updateDeployButtons();
 }
@@ -1873,7 +1899,7 @@ const testBase = n => n.toLowerCase().replace(/_?tests?$/, '').replace(/^tests?_
 // one of its classes, and tests whose code mentions one. The first two start ticked, unless the box already has names.
 async function chooseTests() {
   const tgt = $('tgtOrg').value;
-  if (!tgt) return await uiAlert('Pick a target org in step 1 first.');
+  if (!tgt) return await uiAlert('Pick a target org under Connect Salesforce Orgs first.');
   const apex = pkgApex();
   const typed = $('tests').value.split(/[\s,]+/).filter(Boolean);
   S.testPick = { rows: [], picked: new Set(typed), loading: true, error: '' };
@@ -2013,7 +2039,7 @@ async function archiveFailed() {
 }
 
 /* ---------------- Sandbox Refresh Report ---------------- */
-// For the sandbox picked as Source in step 1, before it is refreshed from the org picked as Target (usually
+// For the sandbox picked as Source under Connect Salesforce Orgs, before it is refreshed from the org picked as Target (usually
 // production). A refresh replaces the sandbox with a copy of that org, so the report takes each component changed
 // in the sandbox since its last refresh and asks whether that change exists anywhere else:
 //   risk  - not in the other org (or newer than its copy there), and no saved package holds this version
@@ -2037,7 +2063,7 @@ const sfDate = s => new Date(String(s).replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
 // The two orgs the report is about, and what's wrong with the choice, if anything.
 function rfOrgs() {
   const sbx = $('srcOrg').value, parent = $('tgtOrg').value;
-  const pick = 'In step 1, pick the sandbox that\'s going to be refreshed as the Source, and the org it\'s refreshed from (usually production) as the Target.';
+  const pick = 'Under Connect Salesforce Orgs, pick the sandbox that\'s going to be refreshed as the Source, and the org it\'s refreshed from (usually production) as the Target.';
   let problem = '';
   if (!sbx || !parent) problem = pick;
   else if (sbx === parent) problem = 'Source and Target are the same org. ' + pick;
@@ -2060,13 +2086,19 @@ function rfSyncOrgs() {
   $('rfOrgs').className = 'notice ' + (problem ? 'warn' : 'info');
   $('rfOrgs').innerHTML = problem ? esc(problem)
     : `Sandbox to refresh: <strong>${esc(orgLabel(sbx))}</strong>${pill(sbx)} &nbsp;←&nbsp; refreshed from: <strong>${esc(orgLabel(parent))}</strong>${pill(parent)}
-       <span class="small">(the Source and Target in step 1)</span>`;
+       <span class="small">(the Source and Target under Connect Salesforce Orgs)</span>`;
   $('btnRfRun').disabled = !!problem || RF.busy; $('btnRfRescan').disabled = !!problem || RF.busy;
   $('btnRfLookup').disabled = !!problem || RF.looking;
   const risk = RF.rows.filter(r => r.cls === 'risk').length;
-  $('sumRefresh').textContent = RF.ran ? `${orgLabel(RF.sbx)} ← ${orgLabel(RF.parent)} · ${risk} at risk` : '';
+  $('tabnRefresh').textContent = RF.ran ? `${risk} at risk` : '';
+  $('tabnRefresh').className = 'badge tabn' + (RF.ran && risk ? ' fail' : '');
+  // The shortcut on the first tab is for the usual case, a sandbox and the production org it's refreshed from.
+  const ready = !problem && !!S.info[sbx]?.isSandbox && !!orgKind(S.info[parent])?.prod;
+  $('btnGoRefresh').disabled = !ready;
+  $('goRefreshHint').textContent = ready ? `Lists what a refresh of ${orgLabel(sbx)} would remove, so it can be saved first.`
+    : 'Skip is for a refresh: pick the sandbox as the Source and production as the Target.';
   // With the report open, the refresh date is read once for each pair of orgs, as soon as both are connected.
-  if (!problem && RF.lookedUp !== pair && S.info[sbx] && S.info[parent] && !$('stepRefresh').classList.contains('collapsed')) rfLookup(true);
+  if (!problem && RF.lookedUp !== pair && S.info[sbx] && S.info[parent] && S.tab === 'refresh') rfLookup(true);
 }
 
 // Asks the org the sandbox was copied from when that was. Resolves to true when it found the date.
@@ -2127,20 +2159,21 @@ function rfCoverage(sbx, parent) {
   return map;
 }
 
-function rfClassify(it, st, t, dated, cover, pl) {
-  if (S.targetUnlisted.has(it.type)) return { cls: 'check', label: 'Can\'t Compare', why: `${it.type} couldn't be listed in ${pl}, so there's nothing to compare it with.` };
-  if (st.cls === 'same') return { cls: 'safe', label: 'In Sync', why: `Same last-modified time in ${pl}.` };
+// sl and pl are the names of the sandbox and of the org it's refreshed from. st is the Target Status from the scan.
+function rfClassify(it, st, t, dated, cover, sl, pl) {
+  if (S.targetUnlisted.has(it.type)) return { cls: 'check', label: 'Can\'t Compare', why: `${it.type} couldn't be listed in ${pl}, so there's nothing to compare ${sl}'s copy with.` };
+  if (st.cls === 'same') return { cls: 'safe', label: 'In Sync', why: `${sl} and ${pl} have the same last-modified time, so the same deploy reached both.` };
   const all = cover.get(key(it)) || [];
   // A package holds this version when it was built or deployed after the component last changed (give or take a minute).
   const held = dated ? all.filter(c => t <= c.asOf + 60000) : [];
   const theirs = S.targetIndex.get(key(it));
   if (st.cls === 'warn') {
     const moved = held.find(c => c.moved);
-    if (moved) return { cls: 'safe', label: 'Deployed', why: `Deployed to ${pl} in package ${moved.pkg} on ${fmtDate(new Date(moved.moved).toISOString())}.` };
-    return { cls: 'check', label: 'Probably Moved', why: `${pl}'s copy was changed later, on ${fmtDate(theirs.lastModifiedDate)} by ${theirs.lastModifiedByName || 'someone'}. ` +
-      `That's usually this change arriving there, but a separate change in ${pl} looks the same.` };
+    if (moved) return { cls: 'safe', label: 'Deployed', why: `${pl} is newer than ${sl}: this version was deployed to ${pl} in package ${moved.pkg} on ${fmtDate(new Date(moved.moved).toISOString())}.` };
+    return { cls: 'check', label: 'Probably Moved', why: `${pl} is newer than ${sl}: ${pl}'s copy was changed ${fmtDate(theirs.lastModifiedDate)} by ${theirs.lastModifiedByName || 'someone'}. ` +
+      `That's usually this change arriving in ${pl}, but a separate change made there looks the same.` };
   }
-  const where = st.cls === 'new' ? `Not in ${pl}.` : `Newer than ${pl}'s copy (${fmtDate(theirs.lastModifiedDate)}).`;
+  const where = st.cls === 'new' ? `${sl} has it and ${pl} doesn't.` : `${sl} is newer than ${pl}'s copy (${fmtDate(theirs.lastModifiedDate)}).`;
   if (held.length) return { cls: 'pkg', label: 'In a Package', pkgs: held.map(c => c.pkg), why: `${where} This version is saved in package ${held.map(c => c.pkg).join(', ')}.` };
   return { cls: 'risk', label: 'At Risk', why: where + (all.length ? ` Package ${all[0].pkg} has an older copy, from before this change.` : '') +
     (dated ? '' : ' No last-modified date is recorded for it.') };
@@ -2149,7 +2182,7 @@ function rfClassify(it, st, t, dated, cover, pl) {
 // The report's rows, from the current scan: everything changed in the sandbox since the refresh. A type that reports
 // no date (or 1970) is kept only when the other org doesn't have the component at all.
 function buildRefreshRows() {
-  const sbx = S.scannedSource, parent = S.scannedTarget, pl = orgLabel(parent);
+  const sbx = S.scannedSource, parent = S.scannedTarget, sl = orgLabel(sbx), pl = orgLabel(parent);
   const since = new Date($('rfSince').value).getTime();
   const cover = rfCoverage(sbx, parent);
   RF.rows = []; RF.managed = 0; RF.since = since; RF.sbx = sbx; RF.parent = parent;
@@ -2158,7 +2191,9 @@ function buildRefreshRows() {
     const st = statusOf(it);
     if (dated ? t < since : (st.cls !== 'new' || S.targetUnlisted.has(it.type))) continue;
     if (/^installed/.test(it.manageableState)) { RF.managed++; continue; }
-    RF.rows.push({ it, by: it.lastModifiedByName || '(not recorded)', ...rfClassify(it, st, t, dated, cover, pl) });
+    // Types the other org couldn't list show no Target Status, as in Scan Results.
+    const tgt = S.targetUnlisted.has(it.type) ? null : st;
+    RF.rows.push({ it, tgt, by: it.lastModifiedByName || '(not recorded)', ...rfClassify(it, st, t, dated, cover, sl, pl) });
   }
 }
 
@@ -2183,8 +2218,8 @@ async function runRefreshReport(rescan = false) {
     if (!$('rfSince').value && RF.lookedUp !== RF.pair) await rfLookup(true);
     if (!$('rfSince').value) return await uiAlert('Enter when the sandbox was last refreshed (or created). Setup › Sandboxes in production shows the date.', { title });
     const types = selectedTypes();
-    if (!types.length) return await uiAlert('Tick at least one type under Metadata Types to Scan in step 2.', { title });
-    // A scan of these two orgs and types from step 2 is used as it is.
+    if (!types.length) return await uiAlert('Tick at least one type under Metadata Types to Scan, under Find Metadata Changes.', { title });
+    // A scan of these two orgs and types from Find Metadata Changes is used as it is.
     const have = S.scannedSource === sbx && S.scannedTarget === parent && S.scannedTypes === [...types].sort().join(',');
     if (rescan || !have) {
       RF.scanning = true;
@@ -2236,10 +2271,12 @@ function renderRefresh() {
     const pills = RF_ORDER.map(c => { const k = list.filter(r => r.cls === c).length; return k ? `<span class="badge ${RF_CLASSES[c].badge}">${k} ${RF_CLASSES[c].label.toLowerCase()}</span>` : ''; }).join(' ');
     return `<div class="rfperson"><div class="rfhead"><strong>${esc(name)}</strong> ${pills}
       <button class="link small" data-rfcopy="${esc(name)}" title="Copies this person's list to paste into a message">Copy as Text</button></div>
-      ${shown.length ? `<div class="tablewrap"><table><colgroup><col style="width:17%"><col style="width:25%"><col style="width:15%"><col style="width:11%"><col></colgroup>
-      <thead><tr><th>Type</th><th>Name</th><th>Changed in ${esc(sl)}</th><th>Status</th><th>Why</th></tr></thead><tbody>
+      ${shown.length ? `<div class="tablewrap"><table><colgroup><col style="width:14%"><col style="width:21%"><col style="width:13%"><col style="width:11%"><col style="width:11%"><col></colgroup>
+      <thead><tr><th>Type</th><th>Name</th><th>Changed in ${esc(sl)}</th><th title="The Target Status from Scan Results">In ${esc(pl)}</th><th>Refresh Status</th><th>Why</th></tr></thead><tbody>
       ${shown.map(r => `<tr><td>${esc(r.it.type)}${r.it.isFolder ? ' <span class="muted small">(folder)</span>' : ''}</td><td class="name">${esc(r.it.fullName)}</td>
-        <td class="date">${esc(fmtDate(r.it.lastModifiedDate))}</td><td><span class="badge ${RF_CLASSES[r.cls].badge}">${esc(r.label)}</span></td><td class="why">${esc(r.why)}</td></tr>`).join('')}
+        <td class="date">${esc(fmtDate(r.it.lastModifiedDate))}</td>
+        <td>${r.tgt ? `<span class="badge ${r.tgt.cls}" title="${esc(r.tgt.title)}">${esc(r.tgt.label)}</span>` : '<span class="muted" title="This type couldn\'t be listed there">—</span>'}</td>
+        <td><span class="badge ${RF_CLASSES[r.cls].badge}">${esc(r.label)}</span></td><td class="why">${esc(r.why)}</td></tr>`).join('')}
       </tbody></table></div>` : ''}</div>`;
   }).join('') || `<div class="notice ${RF.rows.length ? 'info' : 'ok'}" style="margin-top:14px">${RF.rows.length
     ? 'Nothing matches what\'s ticked under Show. Tick more boxes, or clear Last Changed By and Search.'
@@ -2271,7 +2308,7 @@ function rfText(rows) {
       const part = list.filter(r => r.cls === c);
       if (!part.length) continue;
       lines.push('  ' + heads[c]);
-      for (const r of part) lines.push(`    - ${r.it.type}: ${r.it.fullName} (changed ${fmtDate(r.it.lastModifiedDate)}${r.pkgs ? '; in ' + r.pkgs.join(', ') : ''})`);
+      for (const r of part) lines.push(`    - ${r.it.type}: ${r.it.fullName} (changed ${fmtDate(r.it.lastModifiedDate)}${r.pkgs ? '; in ' + r.pkgs.join(', ') : ''})`, `      ${r.why}`);
     }
   }
   return lines.join('\n') + '\n';
@@ -2300,8 +2337,8 @@ function rfDownloadCsv() {
   const cell = v => { let x = String(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
   const when = iso => { const t = Date.parse(iso); return t > 864e5 ? localInput(t).replace('T', ' ') : ''; };
   const sl = orgLabel(RF.sbx), pl = orgLabel(RF.parent);
-  const out = [['Last Changed By', 'Type', 'Name', 'Last Changed', 'Status', 'Why', 'Sandbox', 'Compared With']];
-  for (const [name, list] of rfGroups(rows)) for (const r of list) out.push([name, r.it.type, r.it.fullName, when(r.it.lastModifiedDate), r.label, r.why, sl, pl]);
+  const out = [['Last Changed By', 'Type', 'Name', 'Last Changed', `In ${pl}`, 'Refresh Status', 'Why', 'Sandbox', 'Compared With']];
+  for (const [name, list] of rfGroups(rows)) for (const r of list) out.push([name, r.it.type, r.it.fullName, when(r.it.lastModifiedDate), r.tgt ? r.tgt.label.replace(' ⚠', '') : '', r.label, r.why, sl, pl]);
   // The BOM tells Excel the file is UTF-8.
   const blob = new Blob(['﻿' + out.map(l => l.map(cell).join(',')).join('\r\n') + '\r\n'], { type: 'text/csv' });
   const a = document.createElement('a');
@@ -2311,7 +2348,7 @@ function rfDownloadCsv() {
 }
 
 // Saves a copy of every At Risk component from the sandbox as a package on this computer, to deploy back after the
-// refresh. Nothing is changed in either org, and it doesn't become the package in step 4, so it can't be deployed to
+// refresh. Nothing is changed in either org, and it doesn't become the package under Validate & Deploy, so it can't be deployed to
 // the other org by accident.
 async function rfBackup() {
   const title = 'Back Up At-Risk Components';
@@ -2323,7 +2360,7 @@ async function rfBackup() {
   if (S.packages.some(p => p.name === name)) name += `-${p2(d.getHours())}${p2(d.getMinutes())}`;
   if (!await uiConfirm(`Save a copy of the ${risk.length} At Risk component${risk.length === 1 ? '' : 's'} from ${sl} on this computer?\n\n` +
     `They're retrieved into a package named ${name}, kept in Package History. Nothing is changed in either org.\n\n` +
-    `After the refresh: connect ${sl} again, pick it as the Target in step 1, click Use for Deploy on this package, then Validate and Deploy to put them back.` +
+    `After the refresh: connect ${sl} again, pick it as the Target under Connect Salesforce Orgs, click Use for Deploy on this package, then Validate and Deploy to put them back.` +
     (risk.length > 5000 ? '\n\nThis is a large retrieve (Salesforce allows 10,000 files at a time). If it fails, back up one person at a time by adding their components to a package in steps 2 and 3.' : ''),
     { ok: 'Back Up', title })) return;
   RF.busy = true; renderRefresh();
@@ -2359,7 +2396,7 @@ async function rfBackup() {
     await loadHistory();   // also redraws the report: what was saved now shows as In a Package
     box.innerHTML = `<div class="notice ok">Backup package <strong>${esc(name)}</strong> saved: ${comps.length} component(s), ${files.length} file(s).
         <button class="link" data-open="${esc(name)}">Open Folder</button><br>
-        After the refresh, connect ${esc(sl)} again, pick it as the Target in step 1, and click <strong>Use for Deploy</strong> on this package in Package History.</div>` +
+        After the refresh, connect ${esc(sl)} again, pick it as the Target under Connect Salesforce Orgs, and click <strong>Use for Deploy</strong> on this package in Package History.</div>` +
       (dropped.length ? `<div class="notice warn" style="margin-top:8px"><strong>Not in the backup</strong> — the Metadata API couldn't retrieve these, so they are still At Risk. Save them another way:<br>${dropped.map(c => esc(key(c))).join('<br>')}</div>` : '') +
       (other.length ? `<div class="notice warn" style="margin-top:8px"><strong>Retrieve Warnings</strong><br>${other.map(esc).join('<br>')}</div>` : '');
   } catch (e) {
@@ -2370,20 +2407,13 @@ async function rfBackup() {
 
 /* ---------------- Steps ---------------- */
 
-function setCollapsed(id, collapsed) {
-  $(id).classList.toggle('collapsed', collapsed);
-  // Package History and Activity Log open together with step 4.
-  if (id === 'step4' && !collapsed) { $('stepHist').classList.remove('collapsed'); $('stepLog').classList.remove('collapsed'); }
-  // Metadata Types to Scan opens whenever step 2 does; it can still be closed by hand after that.
-  if (id === 'step2' && !collapsed) $('typesDetails').open = true;
+// One tab shows at a time. Everything in <main> without a data-panel (the banners and the info card) always shows.
+function showTab(id, scroll = true) {
+  S.tab = id;
+  document.querySelectorAll('[data-panel]').forEach(p => p.classList.toggle('on', p.dataset.panel === id));
+  document.querySelectorAll('#tabs button').forEach(t => t.setAttribute('aria-selected', t.dataset.tab === id));
+  if (scroll) window.scrollTo(0, 0);
   updateSummaries();
-}
-
-// Opens step n and collapses the steps before it to their one-line summaries. Step 4 never auto-collapses.
-function goStep(n, scroll = true) {
-  for (let i = 1; i < n; i++) setCollapsed('step' + i, true);
-  setCollapsed('step' + n, false);
-  if (scroll) setTimeout(() => $('step' + n).scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
 }
 
 function orgLabel(org) {
@@ -2396,9 +2426,10 @@ function updateSummaries() {
   const src = $('srcOrg').value, tgt = $('tgtOrg').value;
   const pill = org => { const k = orgKind(S.info[org]); return k ? ` <span class="badge ${k.cls}">${k.label}</span>` : ''; };
   $('sum1').innerHTML = `Source: ${esc(orgLabel(src))}${pill(src)} &nbsp;→&nbsp; Target: ${esc(orgLabel(tgt))}${pill(tgt)}`;
-  $('sum2').textContent = `Metadata Scan: ${selectedTypes().length} types` + (S.items.length ? ` · ${S.items.length} components found` : ' · not scanned yet');
-  const types = new Set([...S.selected.values()].map(m => m.type)).size;
-  $('sum3').textContent = `Package Name: ${$('pkgName').value || '—'} · Selected Components: ${S.selected.size} · ${types} types`;
+  $('sum2').textContent = S.scanTime ? `${S.items.length} components in ${orgLabel(S.scannedSource)}` + (S.scannedTarget ? `, compared with ${orgLabel(S.scannedTarget)}` : '') +
+    ` · ${S.scannedTypes.split(',').length} types · scanned ${new Date(S.scanTime).toLocaleTimeString([], { timeStyle: 'short' })}` : '';
+  $('tabnResults').textContent = S.scanTime ? S.items.length : '';
+  $('tabnPackage').textContent = S.selected.size || '';
   // The last result for this package and target, as a pill: Validation: Succeeded, Deploy: Failed, and so on.
   const last = jobFor(S.pkg, tgt);
   let status = '';
@@ -2411,6 +2442,7 @@ function updateSummaries() {
   $('sum4').innerHTML = S.pkg ? `${esc(S.pkg.name)} → ${esc(orgLabel(tgt))}${status}` : '';
   const active = S.packages.filter(p => !p.archived).length;
   $('sumHist').textContent = `${active} package${active === 1 ? '' : 's'}`;
+  $('tabnHistory').textContent = active || '';
   rfSyncOrgs();
 }
 
@@ -2433,8 +2465,7 @@ function rollbackRow(p, b) {
 
 function wire() {
   $('srcOrg').onchange = () => onOrgChange('source');
-  // Picking the target completes step 1.
-  $('tgtOrg').onchange = () => { onOrgChange('target'); if ($('srcOrg').value && $('tgtOrg').value) goStep(2); };
+  $('tgtOrg').onchange = () => onOrgChange('target');
   $('btnSwap').onclick = () => { const a = $('srcOrg').value; $('srcOrg').value = $('tgtOrg').value; $('tgtOrg').value = a; onOrgChange('source'); onOrgChange('target'); };
   $('btnRefreshOrgs').onclick = loadOrgs;
   $('connList').onclick = e => { const b = e.target.closest('[data-rename]'); if (b) renameOrg(b.dataset.rename); };
@@ -2536,7 +2567,7 @@ function wire() {
   $('btnTplUpdate').onclick = () => saveTemplate(true);
   $('btnTplDelete').onclick = deleteTemplate;
 
-  $('btnGoRefresh').onclick = () => { setCollapsed('stepRefresh', false); setTimeout(() => $('stepRefresh').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
+  $('btnGoRefresh').onclick = () => showTab('refresh');
   $('btnRfLookup').onclick = () => rfLookup(false);
   $('btnRfRun').onclick = () => runRefreshReport(false);
   $('btnRfRescan').onclick = () => runRefreshReport(true);
@@ -2569,23 +2600,19 @@ function wire() {
       S.pkg = { name: p.name, components: p.components, sourceOrg: p.meta.sourceOrg, sourceLabel: p.meta.sourceLabel, apiVersion: p.meta.apiVersion };
       S.validation = null; renderCurrentPkg();
       log(`Using package ${p.name} for deploy.`);
-      goStep(4);
+      showTab('deploy');
     }
     if (t.dataset.copy) {
       S.packages[t.dataset.copy].components.forEach(addSel); selectionChanged();
       log(`Copied ${S.packages[t.dataset.copy].components.length} components into the selection.`);
-      goStep(3);
+      showTab('package');
     }
     if (t.dataset.archive) { const p = S.packages[t.dataset.archive]; setArchived([p], !p.archived); }
     if (t.dataset.delete) deletePackage(S.packages[t.dataset.delete]);
   };
 
-  // Collapsed sections open on any click inside them; an open section's header collapses it.
-  document.querySelectorAll('.step').forEach(sec => sec.addEventListener('click', e => {
-    if (sec.classList.contains('collapsed')) { e.preventDefault(); e.stopPropagation(); setCollapsed(sec.id, false); return; }
-    if (e.target.closest('.stephead') && !e.target.closest('button, a, input, select')) setCollapsed(sec.id, true);
-  }, true));
-  document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => goStep(+b.dataset.goto));
+  $('tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) showTab(t.dataset.tab); };
+  document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => showTab(b.dataset.goto));
   $('pkgName').addEventListener('input', updateSummaries);
   document.addEventListener('click', async e => {
     const rbPkg = e.target.dataset?.rollbackPkg;
@@ -2649,9 +2676,8 @@ async function init() {
   loadHistory();
   loadTemplates();
   if (await loadHealth()) await loadOrgs();
-  // Orgs remembered from last time: start on step 2.
-  if ($('srcOrg').value && $('tgtOrg').value) goStep(2, false);
-  updateSummaries();
+  // Orgs remembered from last time: start on Find Metadata Changes.
+  showTab($('srcOrg').value && $('tgtOrg').value ? 'find' : 'orgs', false);
 }
 init();
 </script>
