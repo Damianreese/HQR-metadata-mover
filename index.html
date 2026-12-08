@@ -91,12 +91,17 @@ label.chk input { margin: 0; }
 main > [data-panel].on:not([data-panel].on ~ [data-panel].on) { border-top: none; border-radius: 0 0 10px 10px; }
 main > .notice:not([hidden]) { margin-top: 16px; }
 .tabs .num { width: 20px; height: 20px; font-size: 12px; font-weight: 600; background: none; color: var(--accent); border: 1.5px solid var(--accent); }
+.tabs .num svg { width: 12px; height: 12px; }
 .tabs button[aria-selected=true] .num { background: var(--accent); color: var(--accent-ink); }
 .tabs .tabn { font-weight: 400; font-size: 11px; padding: 0 6px; background: var(--line); color: var(--muted); }
 .tabs .tabn.fail { background: var(--bad-soft); color: var(--bad); }
 .tabs .tabn:empty { display: none; }
 main > [data-panel]:not(.on) { display: none; }
 .stepsum { font-weight: 400; font-size: 13px; color: var(--muted); }
+div.stepsum { margin-bottom: 10px; }
+div.stepsum:empty { display: none; }
+/* With the tab's name as the page title, the first card needs a little more room at the top. */
+main > [data-panel].on:not([data-panel].on ~ [data-panel].on) { padding-top: 20px; }
 .histrow.archived { opacity: .6; }
 @media (max-width: 760px) { .orgs { grid-template-columns: 1fr; } }
 .badge.dev { background: var(--accent-soft); color: var(--accent); }
@@ -239,8 +244,8 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
   <button type="button" role="tab" data-tab="results" aria-selected="false"><span class="num">3</span> Scan Results <span class="badge tabn" id="tabnResults"></span></button>
   <button type="button" role="tab" data-tab="package" aria-selected="false"><span class="num">4</span> Build Package <span class="badge tabn" id="tabnPackage"></span></button>
   <button type="button" role="tab" data-tab="deploy" aria-selected="false"><span class="num">5</span> Validate &amp; Deploy</button>
-  <button type="button" role="tab" data-tab="refresh" aria-selected="false"><span class="num">6</span> Sandbox Refresh <span class="badge tabn" id="tabnRefresh"></span></button>
-  <button type="button" role="tab" data-tab="history" aria-selected="false"><span class="num">7</span> History <span class="badge tabn" id="tabnHistory"></span></button>
+  <button type="button" role="tab" data-tab="refresh" aria-selected="false"><span class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></span> Sandbox Refresh <span class="badge tabn" id="tabnRefresh"></span></button>
+  <button type="button" role="tab" data-tab="history" aria-selected="false"><span class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9l6 3.5"/></svg></span> History <span class="badge tabn" id="tabnHistory"></span></button>
 </nav>
 </div>
 
@@ -282,7 +287,6 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
 
   <!-- 1. Orgs -->
   <section class="card on" id="step1" data-panel="orgs">
-    <h2><span class="num">1</span> Connect Salesforce Orgs</h2>
     <div class="stepbody">
     <div class="step1">
     <div class="orgs">
@@ -335,7 +339,6 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
 
   <!-- 2. Find changes -->
   <section class="card" id="step2" data-panel="find">
-    <h2><span class="num">2</span> Find Metadata Changes</h2>
     <div class="stepbody">
     <div class="row" style="margin-bottom:10px">
       <label class="f">Template
@@ -363,7 +366,7 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
 
   <!-- 3. Scan results -->
   <section class="card" id="stepResults" data-panel="results">
-    <h2><span class="num">3</span> Scan Results <span class="stepsum" id="sum2"></span></h2>
+    <div class="stepsum" id="sum2"></div>
     <div class="stepbody">
     <div id="scanEmpty" class="muted small">No scan yet. Pick what to look for under <button class="link" data-goto="find">Find Metadata Changes</button>, then click Scan Orgs.</div>
     <div id="scanWarnings" class="notice warn" style="margin-top:10px" hidden></div>
@@ -414,11 +417,10 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
 
   <!-- 3. Package -->
   <section class="card" id="step3" data-panel="package">
-    <h2><span class="num">4</span> Build Package <span id="selCount" class="badge">0 components</span></h2>
     <div class="stepbody">
     <div id="selEmpty" class="muted small">Tick components under Scan Results, or add them by hand below.</div>
     <div id="selHead" class="row" style="justify-content:space-between;margin-bottom:6px" hidden>
-      <span class="small muted">Package Components</span>
+      <span class="small muted">Package Components: <span id="selCount">0 components</span></span>
       <button id="btnClearSel" class="danger small">Clear All</button>
     </div>
     <div id="selBox" class="selbox" hidden></div>
@@ -445,7 +447,7 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
 
   <!-- 4. Validate & deploy -->
   <section class="card" id="step4" data-panel="deploy">
-    <h2><span class="num">5</span> Validate &amp; Deploy <span class="stepsum" id="sum4"></span></h2>
+    <div class="stepsum" id="sum4"></div>
     <div class="stepbody">
     <div id="pkgCurrent" class="notice info">No package yet. Build one under Build Package, or pick one from Package History under History.</div>
     <div class="row" style="margin-top:12px">
@@ -475,7 +477,6 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
 
   <!-- Sandbox refresh report: its own job. Uses the Source and Target from Connect Salesforce Orgs. -->
   <section class="card" id="stepRefresh" data-panel="refresh">
-    <h2><span class="num">6</span> Sandbox Refresh Report</h2>
     <div class="stepbody">
     <div class="small muted">A refresh replaces everything in a sandbox with a copy of the org it was made from. This report lists what was changed
       in the sandbox since its last refresh and isn't in that org yet, so you can tell the right people and save a copy first.</div>
@@ -522,7 +523,7 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
 
   <!-- History -->
   <section class="card" id="stepHist" data-panel="history">
-    <h2><span class="num">7</span> Package History <span class="stepsum" id="sumHist"></span></h2>
+    <h2>Package History <span class="stepsum" id="sumHist"></span></h2>
     <div class="stepbody">
     <div class="row small" style="margin-bottom:10px">
       <button id="btnRefreshHist" class="small">Refresh</button>
