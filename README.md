@@ -19,6 +19,8 @@ including everything an Experience Cloud site needs, and it runs on your own PC 
 - **Reuse packages:** deploy the same package to INT, then UAT, then production, with the results of every deploy
   kept in Package History.
 - **Templates** for the kinds of changes you make often.
+- **Sandbox Refresh Report:** before a sandbox is refreshed, see what was changed in it since its last refresh and
+  isn't in production yet, grouped by person, and save it as a backup package to deploy back afterwards.
 
 ## Install
 
@@ -77,6 +79,37 @@ running brings its window back to the front.
 
 Links, such as **View in Setup**, open in your usual browser, where you're signed in to Salesforce. Connecting an org
 also opens the Salesforce login page there.
+
+### Sandbox Refresh Report
+
+A refresh replaces everything in a sandbox with a copy of the org it was made from, usually production. The
+**Sandbox Refresh Report** lists what would be lost, so you can tell the right people and save it first.
+
+1. In step 1, pick the sandbox that's going to be refreshed as the **Source** and the org it's refreshed from as the
+   **Target**. In step 2, tick the types to check under **Metadata Types to Scan**.
+2. Open **Sandbox Refresh Report**. It reads the date of the sandbox's last refresh from the Target. If it can't
+   (your login there may not be allowed to see sandboxes, or the sandbox was copied from a different org), enter the
+   date yourself: Setup › Sandboxes in production shows it.
+3. Click **Run Report**. Each component changed in the sandbox since that date goes in one of four groups:
+   - **At Risk:** not in the Target, or newer than the Target's copy, and no saved package holds this version.
+   - **In a Package:** not in the Target yet, but a package in Package History holds this version: it was built from
+     the sandbox, or deployed to it, after the component last changed.
+   - **Unconfirmed:** the Target's copy was changed later. That's usually this change arriving there, but a separate
+     change in the Target looks the same. Types the Target couldn't list are here too.
+   - **Safe:** already in the Target: the same last-modified time in both orgs, or Package History shows this version
+     deployed there.
+4. The list is grouped by who last changed each component. **Copy as Text** (for everyone, or for one person) gives
+   you a message to send, and **Download CSV** gives you a spreadsheet. Both hold what's ticked under **Show**.
+5. **Back Up At-Risk Components…** retrieves them from the sandbox into a package named `Refresh-Backup-…`, kept in
+   Package History. Nothing is changed in either org. After the refresh, connect the sandbox again, pick it as the
+   Target, click **Use for Deploy** on that package, then Validate and Deploy.
+
+- The report compares metadata only. A refresh also replaces records and test data, users, scheduled jobs, and
+  sandbox-only setup such as email deliverability, Named Credential endpoints and integration logins.
+- "Last Changed By" is whoever last saved or deployed the component in the sandbox, who may not be its author.
+- Managed-package components are left out.
+- A scan of the same two orgs and types from step 2 is reused. **Rescan** scans again.
+- The comparison goes by last-modified dates, like Find Changes. Contents are not compared.
 
 ### Rollback
 

@@ -352,6 +352,48 @@ function newRollbackDir(backupDir, packageXml, destructiveXml) {
   return rb;
 }
 
+// When was this sandbox last refreshed? The org a sandbox is copied from (production) keeps a SandboxProcess record
+// for every copy, read here through the Tooling API. The copy this login belongs to is matched by the sandbox's org
+// id, or by the sandbox's name when the id finds nothing. Returns { found: false, reason } when it can't be read, so
+// the page can ask for the date instead.
+function sandboxNameOf(session) {
+  // https://acme--uat.sandbox.my.salesforce.com, or a username ending in .uat
+  const m = /^https:\/\/[^./]+--([a-z0-9]+)\./i.exec(session.Url) || /\.([a-z0-9]+)$/i.exec(String(session.Username || ''));
+  return m ? m[1] : '';
+}
+async function getSandboxRefresh(sandbox, parent, ver) {
+  const s = await getOrgSession(sandbox);
+  const oq = encodeURIComponent('SELECT Id, IsSandbox FROM Organization');
+  const o = (await getOrgJson(sandbox, `/services/data/v${ver}/query?q=${oq}`)).records[0];
+  const name = sandboxNameOf(s);
+  if (!o.IsSandbox) return { found: false, sandboxName: name, reason: 'The source org is not a sandbox.' };
+  const wheres = [`SandboxOrganization = '${String(o.Id).slice(0, 15)}'`];
+  if (name) wheres.push(`SandboxName = '${name}'`);
+  // ActivatedDate and StartDate are asked for first; an org that doesn't have them gets the shorter list.
+  const fieldSets = ['SandboxName, Status, StartDate, EndDate, ActivatedDate, CreatedDate', 'SandboxName, Status, EndDate, CreatedDate'];
+  let reason = '';
+  for (const fields of fieldSets) {
+    try {
+      for (let i = 0; i < wheres.length; i++) {
+        const q = encodeURIComponent(`SELECT ${fields} FROM SandboxProcess WHERE ${wheres[i]} ORDER BY CreatedDate DESC`);
+        const recs = ((await getOrgJson(parent, `/services/data/v${ver}/tooling/query?q=${q}`)).records || [])
+          .filter((r) => !/^(Del|Discard)/i.test(String(r.Status || '')));
+        // By name, only a finished copy counts: a newer one still being made isn't the sandbox that's connected.
+        const r = i === 0 ? recs[0] : recs.find((x) => /^Completed$/i.test(String(x.Status || '')));
+        if (!r) continue;
+        const refreshedAt = r.ActivatedDate || r.EndDate || r.StartDate || r.CreatedDate || '';
+        if (!refreshedAt) continue;
+        return {
+          found: true, by: i === 0 ? 'id' : 'name', sandboxName: r.SandboxName || name, status: r.Status || '',
+          startDate: r.StartDate || r.CreatedDate || '', endDate: r.EndDate || '', activatedDate: r.ActivatedDate || '', refreshedAt
+        };
+      }
+      return { found: false, sandboxName: name, reason: `No copy of this sandbox is recorded in ${parent}. It may have been copied from a different org.` };
+    } catch (e) { reason = e.message; }
+  }
+  return { found: false, sandboxName: name, reason };
+}
+
 function addDeployLog(name, line) {
   fs.appendFileSync(path.join(PkgRoot, name, 'deploys.jsonl'), String(line).replace(/[\r\n]/g, ' ') + '\n', 'utf8');
 }
@@ -497,6 +539,13 @@ async function handleRequest(req, res) {
         name: o.Name, isSandbox: !!o.IsSandbox, orgType: o.OrganizationType,
         userFullName: u.length ? u[0].Name : ''
       });
+      return;
+    }
+    case '/api/sandboxinfo': {
+      const sandbox = assertOrg(b.sandbox);
+      const parent = assertOrg(b.parent);
+      const ver = assertVersion(b.apiVersion);
+      sendJson(res, await getSandboxRefresh(sandbox, parent, ver));
       return;
     }
     case '/api/listmetadata': {

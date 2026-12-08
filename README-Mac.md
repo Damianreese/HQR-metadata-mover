@@ -21,7 +21,8 @@ If macOS says the file "can't be opened", run this once in Terminal from the unz
 
 ## Using it
 
-Same steps as the Windows version: Orgs, Find Changes, Package, Validate & Deploy, Rollback, Package History.
+Same steps as the Windows version: Orgs, Find Changes, Package, Validate & Deploy, Rollback, Package History and the
+Sandbox Refresh Report.
 See the Windows README for the full walkthrough, including the Experience Cloud notes.
 
 ## Your files

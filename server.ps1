@@ -391,6 +391,66 @@ function New-RollbackDir([string]$BackupDir, [string]$PackageXml, [string]$Destr
   $rb
 }
 
+# When was this sandbox last refreshed? The org a sandbox is copied from (production) keeps a SandboxProcess record
+# for every copy, read here through the Tooling API. The copy this login belongs to is matched by the sandbox's org
+# id, or by the sandbox's name when the id finds nothing. Returns found = $false and a reason when it can't be read,
+# so the page can ask for the date instead.
+function Get-SandboxName($Session) {
+  # https://acme--uat.sandbox.my.salesforce.com, or a username ending in .uat
+  if ([string]$Session.Url -match '^https://[^./]+--([A-Za-z0-9]+)\.') { return $Matches[1] }
+  if ([string]$Session.Username -match '\.([A-Za-z0-9]+)$') { return $Matches[1] }
+  ''
+}
+# A Salesforce date as text, whichever PowerShell read the JSON (PowerShell 7 turns them into dates; 5.1 doesn't).
+function ConvertTo-IsoText($Value) {
+  if ($null -eq $Value) { return '' }
+  if ($Value -is [datetime]) { return $Value.ToUniversalTime().ToString('o') }
+  [string]$Value
+}
+function Get-SandboxRefresh([string]$Sandbox, [string]$Parent, [string]$Ver) {
+  $s = Get-OrgSession $Sandbox
+  $oq = [uri]::EscapeDataString('SELECT Id, IsSandbox FROM Organization')
+  $o = @((Get-OrgJson $Sandbox "/services/data/v$Ver/query?q=$oq").records)[0]
+  $name = Get-SandboxName $s
+  if (-not $o.IsSandbox) { return @{ found = $false; sandboxName = $name; reason = 'The source org is not a sandbox.' } }
+  $wheres = @("SandboxOrganization = '$(([string]$o.Id).Substring(0, 15))'")
+  if ($name) { $wheres += "SandboxName = '$name'" }
+  # ActivatedDate and StartDate are asked for first; an org that doesn't have them gets the shorter list.
+  $fieldSets = @('SandboxName, Status, StartDate, EndDate, ActivatedDate, CreatedDate', 'SandboxName, Status, EndDate, CreatedDate')
+  $reason = ''
+  foreach ($fields in $fieldSets) {
+    try {
+      for ($i = 0; $i -lt $wheres.Count; $i++) {
+        $q = [uri]::EscapeDataString("SELECT $fields FROM SandboxProcess WHERE $($wheres[$i]) ORDER BY CreatedDate DESC")
+        $recs = @(@((Get-OrgJson $Parent "/services/data/v$Ver/tooling/query?q=$q").records) |
+          Where-Object { $_ -and ([string]$_.Status) -notmatch '^(Del|Discard)' })
+        # By name, only a finished copy counts: a newer one still being made isn't the sandbox that's connected.
+        if ($i -eq 0) { $r = $recs | Select-Object -First 1 }
+        else { $r = $recs | Where-Object { ([string]$_.Status) -match '^Completed$' } | Select-Object -First 1 }
+        if (-not $r) { continue }
+        $at = ''
+        foreach ($f in 'ActivatedDate', 'EndDate', 'StartDate', 'CreatedDate') {
+          $v = ConvertTo-IsoText $r.$f
+          if ($v) { $at = $v; break }
+        }
+        if (-not $at) { continue }
+        $start = ConvertTo-IsoText $r.StartDate
+        if (-not $start) { $start = ConvertTo-IsoText $r.CreatedDate }
+        $sbxName = $name
+        if ($r.SandboxName) { $sbxName = [string]$r.SandboxName }
+        $by = 'name'
+        if ($i -eq 0) { $by = 'id' }
+        return @{
+          found = $true; by = $by; sandboxName = $sbxName; status = [string]$r.Status
+          startDate = $start; endDate = (ConvertTo-IsoText $r.EndDate); activatedDate = (ConvertTo-IsoText $r.ActivatedDate); refreshedAt = $at
+        }
+      }
+      return @{ found = $false; sandboxName = $name; reason = "No copy of this sandbox is recorded in $Parent. It may have been copied from a different org." }
+    } catch { $reason = $_.Exception.Message }
+  }
+  @{ found = $false; sandboxName = $name; reason = $reason }
+}
+
 function Add-DeployLog([string]$Name, [string]$Line) {
   $f = Join-Path (Join-Path $PkgRoot $Name) 'deploys.jsonl'
   [IO.File]::AppendAllText($f, (($Line -replace "[\r\n]", ' ') + "`n"), $Utf8)
@@ -496,6 +556,13 @@ function Handle-Request($Ctx) {
         name = $o.Name; isSandbox = [bool]$o.IsSandbox; orgType = $o.OrganizationType
         userFullName = $(if ($u) { $u[0].Name } else { '' })
       }
+      return
+    }
+    '/api/sandboxinfo' {
+      $sandbox = Assert-Org $b.sandbox
+      $parent = Assert-Org $b.parent
+      $ver = Assert-Version $b.apiVersion
+      Send-Json $Ctx (Get-SandboxRefresh $sandbox $parent $ver)
       return
     }
     '/api/listmetadata' {

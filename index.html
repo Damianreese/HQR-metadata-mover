@@ -186,6 +186,24 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
 .updhint { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; font-size: 12px; color: var(--muted); }
 .updhint button { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; font-weight: 550; }
 .updhint button:hover { text-decoration: underline; }
+/* Sandbox Refresh Report: one tile per outcome, then one block per person. */
+.rftiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+.rftile { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.rftile .n { font-size: 22px; font-weight: 650; line-height: 1.2; }
+.rftile .l { font-weight: 600; font-size: 13px; }
+.rftile.risk { border-left-color: var(--bad); } .rftile.risk .n { color: var(--bad); }
+.rftile.pkg { border-left-color: var(--accent); } .rftile.pkg .n { color: var(--accent); }
+.rftile.check { border-left-color: var(--warn); } .rftile.check .n { color: var(--warn); }
+.rftile.safe { border-left-color: var(--ok); } .rftile.safe .n { color: var(--ok); }
+@media (max-width: 900px) { .rftiles { grid-template-columns: repeat(2, 1fr); } }
+.rfchk { align-self: end; padding-bottom: 7px; }
+.rfperson { margin-top: 16px; }
+.rfhead { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.rfperson .tablewrap { max-height: none; margin-top: 6px; }
+.rfperson table { table-layout: fixed; }
+.rfperson th { cursor: default; position: static; }
+.rfperson td { word-break: break-word; }
+.rfperson td.why { color: var(--muted); font-size: 12px; }
 </style>
 </head>
 <body>
@@ -283,7 +301,8 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
       </div>
     </aside>
     </div>
-    <div class="row" style="margin-top:12px"><button class="primary" data-goto="2">Continue to Find Changes →</button></div>
+    <div class="row" style="margin-top:12px"><button class="primary" data-goto="2">Continue to Find Changes →</button>
+      <button class="link small" id="btnGoRefresh" title="Lists what a sandbox refresh would remove, so it can be saved first">Refreshing a sandbox soon? Open the Sandbox Refresh Report</button></div>
     </div>
   </section>
 
@@ -419,6 +438,53 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
     </div>
   </section>
 
+  <!-- Sandbox refresh report: its own job, so it has no step number. Uses the Source and Target from step 1. -->
+  <section class="card step collapsed" id="stepRefresh">
+    <h2 class="stephead">Sandbox Refresh Report <span class="stepsum" id="sumRefresh"></span><span class="chev">▾</span></h2>
+    <div class="stepbody">
+    <div class="small muted">A refresh replaces everything in a sandbox with a copy of the org it was made from. This report lists what was changed
+      in the sandbox since its last refresh and isn't in that org yet, so you can tell the right people and save a copy first.</div>
+    <div id="rfOrgs" class="notice info" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:12px">
+      <label class="f">Sandbox Last Refreshed <input type="datetime-local" id="rfSince"></label>
+      <button id="btnRfLookup" style="align-self:end" title="Reads the date from the org the sandbox was copied from">Look It Up</button>
+      <span id="rfLookupInfo" class="small muted" style="align-self:end;padding-bottom:7px"></span>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="btnRfRun" class="primary">Run Report</button>
+      <button id="btnRfRescan" hidden title="Scan both orgs again, then run the report">Rescan</button>
+      <span id="rfStatus" class="small muted"></span>
+    </div>
+    <div id="rfResults" hidden>
+      <div id="rfTiles" class="rftiles"></div>
+      <fieldset class="filters">
+        <legend>Show</legend>
+        <div class="row">
+          <label class="chk rfchk"><input type="checkbox" id="rfShow_risk" checked> <span>At Risk (<span id="rfCount_risk">0</span>)</span></label>
+          <label class="chk rfchk"><input type="checkbox" id="rfShow_pkg" checked> <span>In a Package (<span id="rfCount_pkg">0</span>)</span></label>
+          <label class="chk rfchk"><input type="checkbox" id="rfShow_check"> <span>Unconfirmed (<span id="rfCount_check">0</span>)</span></label>
+          <label class="chk rfchk"><input type="checkbox" id="rfShow_safe"> <span>Safe (<span id="rfCount_safe">0</span>)</span></label>
+          <label class="f" style="margin-left:10px">Last Changed By <select id="rfBy"></select></label>
+          <label class="f" style="flex:1;min-width:160px;max-width:340px">Search <input type="search" id="rfSearch" placeholder="type or name"></label>
+        </div>
+      </fieldset>
+      <div class="row" style="margin-top:12px">
+        <button id="btnRfBackup" class="primary" title="Retrieves the At Risk components from the sandbox into a package on this computer">Back Up At-Risk Components…</button>
+        <button id="btnRfCopy" title="Copies what's shown, grouped by person, to paste into a message">Copy as Text</button>
+        <button id="btnRfCsv" title="Saves what's shown as a spreadsheet file">Download CSV</button>
+        <span id="rfActionInfo" class="small muted"></span>
+      </div>
+      <div id="rfBackupResult" style="margin-top:10px"></div>
+      <div id="rfPeople"></div>
+      <div id="rfInfo" class="small muted" style="margin-top:8px"></div>
+      <div class="notice warn small" style="margin-top:12px"><strong>What this report can't see.</strong> It compares metadata only, for the types ticked under
+        Metadata Types to Scan in step 2. A refresh also replaces records and test data, users, scheduled jobs, and sandbox-only setup such as
+        email deliverability, Named Credential endpoints and integration logins. "Last Changed By" is whoever last saved or deployed the component
+        in the sandbox, who may not be its author. A few metadata types don't record a reliable last-modified date.</div>
+    </div>
+    </div>
+  </section>
+
   <!-- History -->
   <section class="card step collapsed" id="stepHist">
     <h2 class="stephead">Package History <span class="stepsum" id="sumHist"></span><span class="chev">▾</span></h2>
@@ -521,6 +587,8 @@ const TYPE_NOTES = {
 const FOLDERED = { Report: ['ReportFolder'], Dashboard: ['DashboardFolder'], EmailTemplate: ['EmailFolder', 'EmailTemplateFolder'], Document: ['DocumentFolder'] };
 const OPTIONAL_TYPES = new Set(['EmailTemplateFolder']);
 const UNFILED = { Report: 'unfiled$public', EmailTemplate: 'unfiled$public' };
+// The type a folder type belongs to: ReportFolder -> Report.
+const FOLDER_OWNER = Object.fromEntries(Object.entries(FOLDERED).flatMap(([t, fs]) => fs.map(f => [f, t])));
 // Types that make up a site. StaticResource is left out: only a site's generated CDN copy belongs to it (see isSiteResource).
 const EXP_TYPES = new Set(TYPE_GROUPS['Experience Cloud'].filter(t => t !== 'StaticResource'));
 // What "All Experience site types" scans: every site type but the legacy SiteDotCom. (StaticResource stays with Code.)
@@ -528,6 +596,7 @@ const SITE_SCAN_TYPES = [...EXP_TYPES].filter(t => t !== 'SiteDotCom');
 
 const S = {
   orgs: [], info: {}, items: [], targetIndex: null, scanVersion: null, scannedSource: '', scannedTarget: '',
+  scannedTypes: '', scanTime: 0, targetUnlisted: new Set(),
   selected: new Map(), sort: { key: 'lastModifiedDate', dir: -1 },
   pkg: null, validation: null, job: null, pollTimer: null, packages: [],
 };
@@ -628,6 +697,17 @@ const DEMO_ITEMS = [
   ['CustomObject', 'Program_Enrollment__c', 90, 'Marcus Chen', 90, 'Marcus Chen'],
   ['Profile', 'Partner Community User', 4, 'Jordan Lee', 35, 'Jordan Lee'],
 ];
+// Production, where it isn't simply UAT's copy from 5 days earlier: days since changed there (null = not there,
+// 'same' = the same moment as UAT), and by whom. Gives the Sandbox Refresh Report for bw-uat something of each kind.
+const DEMO_PROD = {
+  'CustomField:Contact.Preferred_Language__c': ['same'],
+  'ApexClass:EnrollmentControllerTest': [10, 'Marcus Chen'],
+  'PermissionSet:Partner_Portal_Access': [null],
+  'LightningComponentBundle:enrollmentCard': [null],
+  // What the Portal-Branding package deployed to production 15 days ago.
+  ...Object.fromEntries(['Network:Partner Portal', 'NetworkBranding:cbPartner_Portal', 'CustomSite:Partner_Portal', 'DigitalExperienceBundle:site/Partner_Portal1',
+    'DigitalExperienceConfig:Partner_Portal1', 'NavigationMenu:SFDC_Default_Navigation_Partner_Portal'].map(k => [k, [15, 'Jordan Lee']])),
+};
 const demoDays = d => new Date(Date.now() - d * 864e5 - 3.7e6 * (d % 5 + 1)).toISOString();
 const demoSleep = ms => new Promise(r => setTimeout(r, ms));
 const demoSf = result => ({ ok: true, raw: JSON.stringify({ status: 0, result }) });
@@ -656,15 +736,17 @@ D.packages = [
 });
 
 function demoList(org, queries) {
-  const target = !/\.dev$/.test(org);
+  const target = !/\.dev$/.test(org), prod = /\.example$/.test(org);
   const res = [];
   for (const q of queries) {
     if (q.folder || /Folder$/.test(q.type)) continue;
     for (const [type, name, d, by, td, tby] of DEMO_ITEMS) {
       if (type !== q.type || (target && td == null)) continue;
-      const days = target ? td + (/\.example$/.test(org) ? 5 : 0) : d;
+      const p = prod ? DEMO_PROD[type + ':' + name] : null;
+      if (p && p[0] === null) continue;
+      const days = p ? (p[0] === 'same' ? td : p[0]) : target ? td + (prod ? 5 : 0) : d;
       res.push(`<result><fullName>${xmlEsc(name)}</fullName><type>${type}</type><lastModifiedDate>${demoDays(days)}</lastModifiedDate>` +
-        `<lastModifiedByName>${target ? tby : by}</lastModifiedByName><manageableState>unmanaged</manageableState></result>`);
+        `<lastModifiedByName>${p && p[1] || (target ? tby : by)}</lastModifiedByName><manageableState>unmanaged</manageableState></result>`);
     }
   }
   return `<?xml version="1.0"?><listMetadataResponse>${res.join('')}</listMetadataResponse>`;
@@ -686,6 +768,12 @@ async function demoApi(path, b = {}, as) {
         name: 'Brightwater Health' + (o.isSandbox ? ` (${o.alias.slice(3)})` : ''), userFullName: 'Jordan Lee' };
     }
     case '/api/listmetadata': return demoList(b.org, b.queries);
+    case '/api/sandboxinfo': {
+      // Both demo sandboxes were last refreshed a while ago: dev 60 days, UAT 46.
+      const o = org(b.sandbox), at = demoDays(/\.dev$/.test(b.sandbox) ? 60 : 46);
+      await demoSleep(500);
+      return { found: true, by: 'id', sandboxName: o.alias.slice(3), status: 'Completed', startDate: at, endDate: at, activatedDate: at, refreshedAt: at };
+    }
     case '/api/tests': {
       // Which classes each demo test's code uses, and which tests the target (UAT) already has.
       const uses = { AccountTriggerHandlerTest: ['AccountTriggerHandler'], CommunitiesLandingControllerTest: ['CommunitiesLandingController'],
@@ -1196,7 +1284,7 @@ async function runQueries(org, ver, queries, progress, warnings) {
 }
 
 async function listOrg(org, ver, types, label, warnings) {
-  const status = (phase, d, t) => $('scanStatus').innerHTML = `<span class="spin"></span> ${esc(label)}: ${phase} ${d}/${t}${updateHintHtml()}`;
+  const status = (phase, d, t) => setScanStatus(`<span class="spin"></span> ${esc(label)}: ${phase} ${d}/${t}${updateHintHtml()}`);
   const plain = types.filter(t => !FOLDERED[t]).map(t => ({ type: t }));
   const folderQs = types.filter(t => FOLDERED[t]).flatMap(t => FOLDERED[t].map(ft => ({ type: ft, pkgType: t, isFolder: true })));
   const items = await runQueries(org, ver, plain, (d, t) => status('types', d, t), warnings);
@@ -1215,6 +1303,13 @@ async function listOrg(org, ver, types, label, warnings) {
   return [...dedup.values()];
 }
 
+// Scan progress shows in step 2, and in the Sandbox Refresh Report too while it is the one scanning.
+function setScanStatus(html) {
+  $('scanStatus').innerHTML = html;
+  if (RF.scanning) $('rfStatus').innerHTML = html;
+}
+
+// Resolves to true when the scan finished, so the Sandbox Refresh Report can carry on from it.
 async function scan() {
   const src = $('srcOrg').value, tgt = $('tgtOrg').value;
   if (!src) return await uiAlert('Pick a source org first.');
@@ -1237,16 +1332,19 @@ async function scan() {
     const t0 = Date.now();
     S.items = siteOnly(await listOrg(src, ver, types, 'Source', warnings));
     S.scannedSource = src;
-    S.targetIndex = null; S.scannedTarget = '';
+    S.targetIndex = null; S.scannedTarget = ''; S.targetUnlisted = new Set();
     if (tgt && tgt !== src) {
       const tw = [];
       const titems = siteOnly(await listOrg(tgt, ver, types, 'Target', tw));
       S.targetIndex = new Map(titems.map(i => [key(i), i]));
       S.scannedTarget = tgt;
+      // Types the target couldn't list: everything of that type would look new there, so the refresh report sets them apart.
+      S.targetUnlisted = new Set(tw.map(w => w.split(/[\s:]/)[0]).map(t => FOLDER_OWNER[t] || t));
       warnings.push(...tw.map(w => 'Target – ' + w));
     }
+    S.scanTime = Date.now(); S.scannedTypes = [...chosen].sort().join(',');
     // The update hint stays after the scan so there's time to notice it (it goes once clicked).
-    $('scanStatus').innerHTML = esc(`${S.items.length} components in source · API ${ver} · ${Math.round((Date.now() - t0) / 1000)}s`) + updateHintHtml();
+    setScanStatus(esc(`${S.items.length} components in source · API ${ver} · ${Math.round((Date.now() - t0) / 1000)}s`) + updateHintHtml());
     log(`Scanned ${S.items.length} source components across ${types.length} types.`);
     // With the Experience Cloud types hidden, the site types were scanned without being picked, so their warnings only
     // show when they matter: a site bundle type couldn't be listed and a site's kind is unknown. The rest go to the log.
@@ -1267,9 +1365,12 @@ async function scan() {
     $('scanResults').hidden = false;
     updateSummaries();
     renderRows(); renderSites();
+    rfRefreshIfShown();
+    return true;
   } catch (e) {
-    $('scanStatus').textContent = 'Scan failed: ' + e.message;
+    setScanStatus(esc('Scan failed: ' + e.message));
     log('Scan failed: ' + e.message, 'error');
+    return false;
   } finally { $('btnScan').disabled = false; }
 }
 
@@ -1842,6 +1943,7 @@ async function loadHistory() {
       return { ...p, meta, deploys, backups, components: parsePackageXml(p.packageXml || '') };
     });
     renderHistory();
+    rfRefreshIfShown();
   } catch (e) { $('hist').innerHTML = `<span class="muted small">${esc(e.message)}</span>`; }
 }
 
@@ -1910,6 +2012,362 @@ async function archiveFailed() {
   if (await uiConfirm(`Archive ${failed.length} package(s) where every validation or deploy failed?\n\n${failed.map(p => p.name).join('\n')}`)) setArchived(failed, true);
 }
 
+/* ---------------- Sandbox Refresh Report ---------------- */
+// For the sandbox picked as Source in step 1, before it is refreshed from the org picked as Target (usually
+// production). A refresh replaces the sandbox with a copy of that org, so the report takes each component changed
+// in the sandbox since its last refresh and asks whether that change exists anywhere else:
+//   risk  - not in the other org (or newer than its copy there), and no saved package holds this version
+//   pkg   - not in the other org yet, but a package in Package History holds this version
+//   check - can't be confirmed from here: the other org's copy changed later, or the type couldn't be listed there
+//   safe  - already in the other org: same last-modified time, or Package History shows this version deployed there
+const RF_CLASSES = {
+  risk: { label: 'At Risk', badge: 'fail', blurb: 'Changed in the sandbox, not in {parent}, and no saved copy. A refresh removes it.' },
+  pkg: { label: 'In a Package', badge: 'new', blurb: 'Not in {parent} yet, but a package in Package History holds this version.' },
+  check: { label: 'Unconfirmed', badge: 'warn', blurb: '{parent} has a later change. Usually that means it was moved there, but it can\'t be confirmed.' },
+  safe: { label: 'Safe', badge: 'upd', blurb: 'Already in {parent}.' },
+};
+const RF_ORDER = Object.keys(RF_CLASSES);
+const RF = { rows: [], ran: false, pair: null, lookedUp: '', busy: false, scanning: false, managed: 0 };
+
+// A date for a datetime-local box, in this computer's time zone.
+function localInput(d) { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); }
+// Salesforce's REST dates end in +0000, which not every browser reads.
+const sfDate = s => new Date(String(s).replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+
+// The two orgs the report is about, and what's wrong with the choice, if anything.
+function rfOrgs() {
+  const sbx = $('srcOrg').value, parent = $('tgtOrg').value;
+  const pick = 'In step 1, pick the sandbox that\'s going to be refreshed as the Source, and the org it\'s refreshed from (usually production) as the Target.';
+  let problem = '';
+  if (!sbx || !parent) problem = pick;
+  else if (sbx === parent) problem = 'Source and Target are the same org. ' + pick;
+  else if (S.info[sbx] && !S.info[sbx].isSandbox) problem = `${orgLabel(sbx)} isn't a sandbox, so it can't be refreshed. ${pick}`;
+  return { sbx, parent, problem };
+}
+
+// Runs whenever the orgs or their details change (from updateSummaries). A different pair of orgs starts the report over.
+function rfSyncOrgs() {
+  const { sbx, parent, problem } = rfOrgs();
+  const pair = sbx + '|' + parent;
+  if (RF.pair !== pair) {
+    RF.pair = pair; RF.ran = false; RF.rows = [];
+    $('rfResults').hidden = true; $('btnRfRescan').hidden = true;
+    $('rfStatus').textContent = ''; $('rfLookupInfo').textContent = ''; $('rfBackupResult').innerHTML = '';
+    // A date typed by hand is remembered for that sandbox; a date read from the org is read again each time.
+    $('rfSince').value = store.get('rfSince', {})[sbx] || '';
+  }
+  const pill = org => { const k = orgKind(S.info[org]); return k ? ` <span class="badge ${k.cls}">${k.label}</span>` : ''; };
+  $('rfOrgs').className = 'notice ' + (problem ? 'warn' : 'info');
+  $('rfOrgs').innerHTML = problem ? esc(problem)
+    : `Sandbox to refresh: <strong>${esc(orgLabel(sbx))}</strong>${pill(sbx)} &nbsp;←&nbsp; refreshed from: <strong>${esc(orgLabel(parent))}</strong>${pill(parent)}
+       <span class="small">(the Source and Target in step 1)</span>`;
+  $('btnRfRun').disabled = !!problem || RF.busy; $('btnRfRescan').disabled = !!problem || RF.busy;
+  $('btnRfLookup').disabled = !!problem || RF.looking;
+  const risk = RF.rows.filter(r => r.cls === 'risk').length;
+  $('sumRefresh').textContent = RF.ran ? `${orgLabel(RF.sbx)} ← ${orgLabel(RF.parent)} · ${risk} at risk` : '';
+  // With the report open, the refresh date is read once for each pair of orgs, as soon as both are connected.
+  if (!problem && RF.lookedUp !== pair && S.info[sbx] && S.info[parent] && !$('stepRefresh').classList.contains('collapsed')) rfLookup(true);
+}
+
+// Asks the org the sandbox was copied from when that was. Resolves to true when it found the date.
+async function rfLookup(auto = false) {
+  let { sbx, parent, problem } = rfOrgs();
+  if (problem) { if (!auto) await uiAlert(problem, { title: 'Sandbox Refresh Report' }); return false; }
+  const pair = sbx + '|' + parent, sl = orgLabel(sbx), pl = orgLabel(parent);
+  RF.lookedUp = pair; RF.looking = true;
+  $('btnRfLookup').disabled = true;
+  $('rfLookupInfo').innerHTML = `<span class="spin"></span> Asking ${esc(pl)} when ${esc(sl)} was last refreshed…`;
+  let r;
+  try {
+    if (!S.info[sbx]) await onOrgChange('source');
+    if (!S.info[parent]) await onOrgChange('target');
+    if (!S.info[sbx] || !S.info[parent]) throw new Error('Could not connect to both orgs.');
+    const ver = Math.min(parseFloat(S.info[sbx].apiVersion), parseFloat(S.info[parent].apiVersion)).toFixed(1);
+    r = await api('/api/sandboxinfo', { sandbox: sbx, parent, apiVersion: ver });
+  } catch (e) { r = { found: false, reason: e.message }; }
+  RF.looking = false;
+  if (RF.pair !== pair) return false;   // the orgs were changed while it was asking
+  $('btnRfLookup').disabled = false;
+  const d = r.found ? sfDate(r.refreshedAt) : null;
+  if (d && !isNaN(d)) {
+    $('rfSince').value = localInput(d);
+    $('rfLookupInfo').textContent = `Read from ${pl}: sandbox ${r.sandboxName || sl} was last refreshed ${fmtDate(d.toISOString())}.`;
+    log(`Sandbox Refresh Report: ${sl} was last refreshed ${fmtDate(d.toISOString())} (read from ${pl}).`);
+    if (RF.ran) rfRefreshIfShown();
+    return true;
+  }
+  $('rfLookupInfo').textContent = `Couldn't read the date from ${pl}. Enter it by hand: Setup › Sandboxes in production shows when each sandbox was last refreshed.`;
+  log(`Sandbox Refresh Report: couldn't read ${sl}'s refresh date from ${pl}. ${r.reason || ''}`);
+  return false;
+}
+
+// What Package History knows about each component: which saved packages hold a copy of the sandbox's version (built
+// from the sandbox, or deployed to it), as of when, and whether that build was later deployed to the other org.
+function rfCoverage(sbx, parent) {
+  const map = new Map();
+  for (const p of S.packages) {
+    if (!p.hasZip) continue;
+    const created = Date.parse(p.meta.created) || 0;
+    // Rebuilding a package keeps its deploy history, so only runs after the current build count.
+    const ends = p.deploys.filter(d => d.event === 'end' && d.status === 'Succeeded' && Date.parse(d.time) >= created)
+      .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+    let asOf = p.meta.sourceOrg === sbx ? created : 0, moved = 0;
+    for (const d of ends) {
+      const t = Date.parse(d.time), deployed = d.mode === 'deploy' || d.mode === 'quick';
+      if (d.target === sbx && deployed) asOf = Math.max(asOf, t);
+      if (d.target === parent) moved = deployed ? t : d.mode === 'rollback' ? 0 : moved;
+    }
+    if (!asOf) continue;
+    for (const c of p.components) {
+      const k = key(c);
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push({ pkg: p.name, asOf, moved });
+    }
+  }
+  return map;
+}
+
+function rfClassify(it, st, t, dated, cover, pl) {
+  if (S.targetUnlisted.has(it.type)) return { cls: 'check', label: 'Can\'t Compare', why: `${it.type} couldn't be listed in ${pl}, so there's nothing to compare it with.` };
+  if (st.cls === 'same') return { cls: 'safe', label: 'In Sync', why: `Same last-modified time in ${pl}.` };
+  const all = cover.get(key(it)) || [];
+  // A package holds this version when it was built or deployed after the component last changed (give or take a minute).
+  const held = dated ? all.filter(c => t <= c.asOf + 60000) : [];
+  const theirs = S.targetIndex.get(key(it));
+  if (st.cls === 'warn') {
+    const moved = held.find(c => c.moved);
+    if (moved) return { cls: 'safe', label: 'Deployed', why: `Deployed to ${pl} in package ${moved.pkg} on ${fmtDate(new Date(moved.moved).toISOString())}.` };
+    return { cls: 'check', label: 'Probably Moved', why: `${pl}'s copy was changed later, on ${fmtDate(theirs.lastModifiedDate)} by ${theirs.lastModifiedByName || 'someone'}. ` +
+      `That's usually this change arriving there, but a separate change in ${pl} looks the same.` };
+  }
+  const where = st.cls === 'new' ? `Not in ${pl}.` : `Newer than ${pl}'s copy (${fmtDate(theirs.lastModifiedDate)}).`;
+  if (held.length) return { cls: 'pkg', label: 'In a Package', pkgs: held.map(c => c.pkg), why: `${where} This version is saved in package ${held.map(c => c.pkg).join(', ')}.` };
+  return { cls: 'risk', label: 'At Risk', why: where + (all.length ? ` Package ${all[0].pkg} has an older copy, from before this change.` : '') +
+    (dated ? '' : ' No last-modified date is recorded for it.') };
+}
+
+// The report's rows, from the current scan: everything changed in the sandbox since the refresh. A type that reports
+// no date (or 1970) is kept only when the other org doesn't have the component at all.
+function buildRefreshRows() {
+  const sbx = S.scannedSource, parent = S.scannedTarget, pl = orgLabel(parent);
+  const since = new Date($('rfSince').value).getTime();
+  const cover = rfCoverage(sbx, parent);
+  RF.rows = []; RF.managed = 0; RF.since = since; RF.sbx = sbx; RF.parent = parent;
+  for (const it of S.items) {
+    const t = Date.parse(it.lastModifiedDate), dated = t > 864e5;
+    const st = statusOf(it);
+    if (dated ? t < since : (st.cls !== 'new' || S.targetUnlisted.has(it.type))) continue;
+    if (/^installed/.test(it.manageableState)) { RF.managed++; continue; }
+    RF.rows.push({ it, by: it.lastModifiedByName || '(not recorded)', ...rfClassify(it, st, t, dated, cover, pl) });
+  }
+}
+
+// Redraws the report after something it depends on changed: a new scan, Package History, or the refresh date.
+function rfRefreshIfShown() {
+  if (!RF.ran || !$('rfSince').value || S.scannedSource + '|' + S.scannedTarget !== RF.pair) return;
+  buildRefreshRows(); renderRefresh();
+}
+
+async function runRefreshReport(rescan = false) {
+  let { sbx, parent, problem } = rfOrgs();
+  const title = 'Sandbox Refresh Report';
+  if (problem) return await uiAlert(problem, { title });
+  if (RF.busy) return;
+  if ($('btnScan').disabled) return await uiAlert('A scan is already running. Try again when it finishes.', { title });
+  RF.busy = true; rfSyncOrgs();
+  try {
+    if (!S.info[sbx]) await onOrgChange('source');
+    if (!S.info[parent]) await onOrgChange('target');
+    ({ problem } = rfOrgs());
+    if (problem) return await uiAlert(problem, { title });
+    if (!$('rfSince').value && RF.lookedUp !== RF.pair) await rfLookup(true);
+    if (!$('rfSince').value) return await uiAlert('Enter when the sandbox was last refreshed (or created). Setup › Sandboxes in production shows the date.', { title });
+    const types = selectedTypes();
+    if (!types.length) return await uiAlert('Tick at least one type under Metadata Types to Scan in step 2.', { title });
+    // A scan of these two orgs and types from step 2 is used as it is.
+    const have = S.scannedSource === sbx && S.scannedTarget === parent && S.scannedTypes === [...types].sort().join(',');
+    if (rescan || !have) {
+      RF.scanning = true;
+      $('rfStatus').innerHTML = '<span class="spin"></span> Scanning both orgs…';
+      const ok = await scan();
+      RF.scanning = false;
+      if (!ok) return;
+    }
+    buildRefreshRows();
+    RF.ran = true;
+    $('btnRfRescan').hidden = false;
+    renderRefresh();
+    const n = c => RF.rows.filter(r => r.cls === c).length;
+    log(`Sandbox Refresh Report for ${orgLabel(sbx)}: ${n('risk')} at risk, ${n('pkg')} in a package, ${n('check')} unconfirmed, ${n('safe')} safe.`);
+  } finally { RF.scanning = false; RF.busy = false; rfSyncOrgs(); }
+}
+
+function rfVisible() {
+  const show = new Set(RF_ORDER.filter(c => $('rfShow_' + c).checked));
+  const by = $('rfBy').value, q = $('rfSearch').value.trim().toLowerCase();
+  return RF.rows.filter(r => show.has(r.cls) && (!by || r.by === by) && (!q || (r.it.type + ' ' + r.it.fullName).toLowerCase().includes(q)));
+}
+
+// Rows grouped by who last changed them: the people with the most at risk first, and each person's rows worst first.
+function rfGroups(rows) {
+  const people = new Map();
+  for (const r of rows) { if (!people.has(r.by)) people.set(r.by, []); people.get(r.by).push(r); }
+  const risk = list => list.filter(r => r.cls === 'risk').length;
+  const groups = [...people.entries()].sort((a, b) => risk(b[1]) - risk(a[1]) || a[0].localeCompare(b[0]));
+  for (const [, list] of groups) list.sort((a, b) => RF_ORDER.indexOf(a.cls) - RF_ORDER.indexOf(b.cls) || a.it.type.localeCompare(b.it.type) || a.it.fullName.localeCompare(b.it.fullName));
+  return groups;
+}
+
+function renderRefresh() {
+  const pl = orgLabel(RF.parent), sl = orgLabel(RF.sbx);
+  const n = c => RF.rows.filter(r => r.cls === c).length;
+  $('rfResults').hidden = false;
+  $('rfStatus').textContent = `Compared ${S.items.length} components in ${sl} with ${pl} · ${S.scannedTypes.split(',').length} types · scanned ${new Date(S.scanTime).toLocaleTimeString([], { timeStyle: 'short' })}`;
+  $('rfTiles').innerHTML = RF_ORDER.map(c => `<div class="rftile ${c}"><div class="n">${n(c)}</div><div class="l">${RF_CLASSES[c].label}</div>
+    <div class="small muted">${esc(RF_CLASSES[c].blurb.replace('{parent}', pl))}</div></div>`).join('');
+  for (const c of RF_ORDER) $('rfCount_' + c).textContent = n(c);
+  const names = [...new Set(RF.rows.map(r => r.by))].sort(), want = $('rfBy').value;
+  $('rfBy').innerHTML = '<option value="">Anyone</option>' + names.map(x => `<option>${esc(x)}</option>`).join('');
+  $('rfBy').value = names.includes(want) ? want : '';
+  const rows = rfVisible();
+  let left = MAX_ROWS;
+  $('rfPeople').innerHTML = rfGroups(rows).map(([name, list]) => {
+    const shown = list.slice(0, Math.max(0, left)); left -= shown.length;
+    const pills = RF_ORDER.map(c => { const k = list.filter(r => r.cls === c).length; return k ? `<span class="badge ${RF_CLASSES[c].badge}">${k} ${RF_CLASSES[c].label.toLowerCase()}</span>` : ''; }).join(' ');
+    return `<div class="rfperson"><div class="rfhead"><strong>${esc(name)}</strong> ${pills}
+      <button class="link small" data-rfcopy="${esc(name)}" title="Copies this person's list to paste into a message">Copy as Text</button></div>
+      ${shown.length ? `<div class="tablewrap"><table><colgroup><col style="width:17%"><col style="width:25%"><col style="width:15%"><col style="width:11%"><col></colgroup>
+      <thead><tr><th>Type</th><th>Name</th><th>Changed in ${esc(sl)}</th><th>Status</th><th>Why</th></tr></thead><tbody>
+      ${shown.map(r => `<tr><td>${esc(r.it.type)}${r.it.isFolder ? ' <span class="muted small">(folder)</span>' : ''}</td><td class="name">${esc(r.it.fullName)}</td>
+        <td class="date">${esc(fmtDate(r.it.lastModifiedDate))}</td><td><span class="badge ${RF_CLASSES[r.cls].badge}">${esc(r.label)}</span></td><td class="why">${esc(r.why)}</td></tr>`).join('')}
+      </tbody></table></div>` : ''}</div>`;
+  }).join('') || `<div class="notice ${RF.rows.length ? 'info' : 'ok'}" style="margin-top:14px">${RF.rows.length
+    ? 'Nothing matches what\'s ticked under Show. Tick more boxes, or clear Last Changed By and Search.'
+    : `Nothing in ${esc(sl)} has changed since ${esc(fmtDate(new Date(RF.since).toISOString()))}, for the types that were scanned.`}</div>`;
+  $('rfInfo').textContent = `${rows.length} shown${rows.length > MAX_ROWS ? ` (first ${MAX_ROWS} listed here; Copy as Text and Download CSV have them all)` : ''} of ${RF.rows.length} changed in ${sl} since ${fmtDate(new Date(RF.since).toISOString())}` +
+    (RF.managed ? ` · ${RF.managed} managed-package component${RF.managed === 1 ? '' : 's'} left out` : '');
+  const risk = n('risk');
+  $('btnRfBackup').disabled = !risk || RF.busy;
+  $('btnRfBackup').textContent = risk ? `Back Up ${risk} At-Risk Component${risk === 1 ? '' : 's'}…` : 'Back Up At-Risk Components…';
+  $('btnRfCopy').disabled = $('btnRfCsv').disabled = !rows.length;
+  $('rfActionInfo').textContent = risk ? '' : RF.rows.length ? 'Nothing is at risk.' : '';
+  rfSyncOrgs();
+}
+
+// The report as plain text for a message or email: what's shown, by person, then by status.
+function rfText(rows) {
+  const pl = orgLabel(RF.parent), sl = orgLabel(RF.sbx);
+  const lines = [`Sandbox refresh check: ${sl} (refreshed from ${pl})`,
+    `A refresh replaces everything in ${sl} with a copy of ${pl}. These components were changed in ${sl} since its last refresh on ${fmtDate(new Date(RF.since).toISOString())}.`];
+  const heads = {
+    risk: `At Risk: not in ${pl}, and no saved copy. A refresh removes these unless they're moved or saved first.`,
+    pkg: `In a Package: not in ${pl} yet, but a saved package holds this version.`,
+    check: `Unconfirmed: ${pl} has a later change, or couldn't be compared. Worth a quick look.`,
+    safe: `Safe: already in ${pl}.`,
+  };
+  for (const [name, list] of rfGroups(rows)) {
+    lines.push('', `${name} (${list.length})`);
+    for (const c of RF_ORDER) {
+      const part = list.filter(r => r.cls === c);
+      if (!part.length) continue;
+      lines.push('  ' + heads[c]);
+      for (const r of part) lines.push(`    - ${r.it.type}: ${r.it.fullName} (changed ${fmtDate(r.it.lastModifiedDate)}${r.pkgs ? '; in ' + r.pkgs.join(', ') : ''})`);
+    }
+  }
+  return lines.join('\n') + '\n';
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+}
+
+// Copies everyone's rows, or one person's, and says so on the button that was clicked.
+async function rfCopy(person, btn = $('btnRfCopy')) {
+  const rows = rfVisible().filter(r => person === undefined || r.by === person);
+  if (!rows.length) return;
+  await copyText(rfText(rows));
+  const was = btn.textContent;
+  btn.textContent = 'Copied ✓';
+  setTimeout(() => { btn.textContent = was; }, 1500);
+  log(`Copied ${rows.length} component(s) from the Sandbox Refresh Report${person === undefined ? '' : ' for ' + person}.`);
+}
+
+function rfDownloadCsv() {
+  const rows = rfVisible();
+  if (!rows.length) return;
+  // A leading = + - or @ would run as a formula when the file is opened in a spreadsheet, so those cells get a quote first.
+  const cell = v => { let x = String(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+  const when = iso => { const t = Date.parse(iso); return t > 864e5 ? localInput(t).replace('T', ' ') : ''; };
+  const sl = orgLabel(RF.sbx), pl = orgLabel(RF.parent);
+  const out = [['Last Changed By', 'Type', 'Name', 'Last Changed', 'Status', 'Why', 'Sandbox', 'Compared With']];
+  for (const [name, list] of rfGroups(rows)) for (const r of list) out.push([name, r.it.type, r.it.fullName, when(r.it.lastModifiedDate), r.label, r.why, sl, pl]);
+  // The BOM tells Excel the file is UTF-8.
+  const blob = new Blob(['﻿' + out.map(l => l.map(cell).join(',')).join('\r\n') + '\r\n'], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `sandbox-refresh-${sl.replace(/[^\w\-]+/g, '-')}-${localInput(Date.now()).slice(0, 10)}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  log(`Downloaded ${rows.length} component(s) from the Sandbox Refresh Report as CSV.`);
+}
+
+// Saves a copy of every At Risk component from the sandbox as a package on this computer, to deploy back after the
+// refresh. Nothing is changed in either org, and it doesn't become the package in step 4, so it can't be deployed to
+// the other org by accident.
+async function rfBackup() {
+  const title = 'Back Up At-Risk Components';
+  const risk = RF.rows.filter(r => r.cls === 'risk');
+  if (!risk.length || RF.busy) return;
+  const sbx = RF.sbx, sl = orgLabel(sbx), pl = orgLabel(RF.parent);
+  const d = new Date(), p2 = x => String(x).padStart(2, '0');
+  let name = `Refresh-Backup-${sl.replace(/[^\w\-]+/g, '-').slice(0, 40)}-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}`;
+  if (S.packages.some(p => p.name === name)) name += `-${p2(d.getHours())}${p2(d.getMinutes())}`;
+  if (!await uiConfirm(`Save a copy of the ${risk.length} At Risk component${risk.length === 1 ? '' : 's'} from ${sl} on this computer?\n\n` +
+    `They're retrieved into a package named ${name}, kept in Package History. Nothing is changed in either org.\n\n` +
+    `After the refresh: connect ${sl} again, pick it as the Target in step 1, click Use for Deploy on this package, then Validate and Deploy to put them back.` +
+    (risk.length > 5000 ? '\n\nThis is a large retrieve (Salesforce allows 10,000 files at a time). If it fails, back up one person at a time by adding their components to a package in steps 2 and 3.' : ''),
+    { ok: 'Back Up', title })) return;
+  RF.busy = true; renderRefresh();
+  const box = $('rfBackupResult');
+  box.innerHTML = `<div class="notice info"><span class="spin"></span> Retrieving ${risk.length} component(s) from ${esc(sl)}…</div>`;
+  const ver = S.scanVersion || packageVersion();
+  let comps = risk.map(r => ({ type: r.it.type, fullName: r.it.fullName })), dropped = [], files = [], other = [];
+  try {
+    // Components the Metadata API can't hand over are taken out and the rest retrieved again, so the saved package
+    // lists only what it really holds (and deploys cleanly later).
+    for (let pass = 0; ; pass++) {
+      const r = await api('/api/retrieve', {
+        org: sbx, name, packageXml: buildPackageXml(comps, ver), apiVersion: ver, count: comps.length,
+        note: `Sandbox refresh backup: changed in ${sl} since ${fmtDate(new Date(RF.since).toISOString())} and not in ${pl}`, sourceLabel: S.info[sbx]?.name || sbx,
+      });
+      let j = null; try { j = parseSf(r); } catch { }
+      const res = j?.result || {};
+      if (!r.ok) throw new Error(j?.message || r.err || 'Retrieve failed');
+      files = arr(res.fileProperties).filter(f => !/package\.xml$/.test(f.fileName));
+      const missing = new Set(); other = [];
+      for (const m of arr(res.messages).concat(arr(res.details?.messages || []))) {
+        const mm = /Entity of type '([^']+)' named '([^']+)' cannot be found/i.exec(m.problem || '');
+        if (mm) missing.add(mm[1] + ':' + mm[2]); else other.push(`${m.fileName || ''}: ${m.problem || JSON.stringify(m)}`);
+      }
+      const gone = comps.filter(c => missing.has(key(c)));
+      if (!gone.length || pass) break;
+      dropped = gone; comps = comps.filter(c => !missing.has(key(c)));
+      if (!comps.length) { await api('/api/package/delete', { pkg: name }).catch(() => { }); throw new Error('None of the At Risk components could be retrieved through the Metadata API.'); }
+      box.innerHTML = `<div class="notice info"><span class="spin"></span> ${dropped.length} component(s) couldn't be retrieved. Saving the other ${comps.length}…</div>`;
+    }
+    log(`Sandbox refresh backup ${name}: ${comps.length} component(s) saved from ${sl}${dropped.length ? `, ${dropped.length} couldn't be retrieved` : ''}.`);
+    RF.busy = false;
+    await loadHistory();   // also redraws the report: what was saved now shows as In a Package
+    box.innerHTML = `<div class="notice ok">Backup package <strong>${esc(name)}</strong> saved: ${comps.length} component(s), ${files.length} file(s).
+        <button class="link" data-open="${esc(name)}">Open Folder</button><br>
+        After the refresh, connect ${esc(sl)} again, pick it as the Target in step 1, and click <strong>Use for Deploy</strong> on this package in Package History.</div>` +
+      (dropped.length ? `<div class="notice warn" style="margin-top:8px"><strong>Not in the backup</strong> — the Metadata API couldn't retrieve these, so they are still At Risk. Save them another way:<br>${dropped.map(c => esc(key(c))).join('<br>')}</div>` : '') +
+      (other.length ? `<div class="notice warn" style="margin-top:8px"><strong>Retrieve Warnings</strong><br>${other.map(esc).join('<br>')}</div>` : '');
+  } catch (e) {
+    box.innerHTML = `<div class="notice bad">Backup failed: ${esc(e.message)}</div>`;
+    log('Sandbox refresh backup failed: ' + e.message, 'error');
+  } finally { RF.busy = false; if (RF.ran) renderRefresh(); }
+}
+
 /* ---------------- Steps ---------------- */
 
 function setCollapsed(id, collapsed) {
@@ -1953,6 +2411,7 @@ function updateSummaries() {
   $('sum4').innerHTML = S.pkg ? `${esc(S.pkg.name)} → ${esc(orgLabel(tgt))}${status}` : '';
   const active = S.packages.filter(p => !p.archived).length;
   $('sumHist').textContent = `${active} package${active === 1 ? '' : 's'}`;
+  rfSyncOrgs();
 }
 
 // One row per rollback point, with the outcome of the deploy it was taken for and of any rollback since.
@@ -2077,6 +2536,24 @@ function wire() {
   $('btnTplUpdate').onclick = () => saveTemplate(true);
   $('btnTplDelete').onclick = deleteTemplate;
 
+  $('btnGoRefresh').onclick = () => { setCollapsed('stepRefresh', false); setTimeout(() => $('stepRefresh').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
+  $('btnRfLookup').onclick = () => rfLookup(false);
+  $('btnRfRun').onclick = () => runRefreshReport(false);
+  $('btnRfRescan').onclick = () => runRefreshReport(true);
+  $('rfSince').addEventListener('change', () => {
+    const saved = store.get('rfSince', {});
+    saved[$('srcOrg').value] = $('rfSince').value;
+    store.set('rfSince', saved);
+    $('rfLookupInfo').textContent = '';
+    rfRefreshIfShown();
+  });
+  for (const id of [...RF_ORDER.map(c => 'rfShow_' + c), 'rfBy']) $(id).addEventListener('change', renderRefresh);
+  $('rfSearch').addEventListener('input', renderRefresh);
+  $('btnRfBackup').onclick = rfBackup;
+  $('btnRfCopy').onclick = () => rfCopy();
+  $('btnRfCsv').onclick = rfDownloadCsv;
+  $('rfPeople').onclick = e => { const b = e.target.closest('[data-rfcopy]'); if (b) rfCopy(b.dataset.rfcopy, b); };
+
   $('btnRefreshHist').onclick = async () => {
     const b = $('btnRefreshHist'); b.disabled = true;
     await loadHistory();
@@ -2154,9 +2631,7 @@ function wire() {
   document.addEventListener('click', e => { if (!$('shareMenu').hidden && !e.target.closest('#btnShare')) $('shareMenu').hidden = true; });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') $('shareMenu').hidden = true; });
   $('shareCopy').onclick = async () => {
-    const text = SHARE_SUBJECT + '\n\n' + SHARE_BODY;
-    try { await navigator.clipboard.writeText(text); }
-    catch { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+    await copyText(SHARE_SUBJECT + '\n\n' + SHARE_BODY);
     $('shareMenu').hidden = true;
     const btn = $('btnShare'), html = btn.innerHTML;
     btn.textContent = 'Copied! Paste it into any message';
