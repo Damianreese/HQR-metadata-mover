@@ -317,8 +317,9 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
           <label class="f">Modified By <select id="byFilter"></select></label>
           <label class="f">Target Status
             <select id="statusFilter">
-              <option value="">Any</option><option value="new">New in target</option>
-              <option value="upd">Update</option><option value="warn">Target newer ⚠</option>
+              <option value="">Any</option><option value="new,upd">New &amp; Update</option>
+              <option value="new">New</option><option value="upd">Update</option>
+              <option value="same">In Sync</option><option value="warn">Target Newer ⚠</option>
             </select>
           </label>
           <label class="f" style="flex:1;min-width:160px;max-width:340px">Search <input type="search" id="search" placeholder="type or name"></label>
@@ -1190,7 +1191,8 @@ function fillByFilter() {
   const pending = S.pendingBy; delete S.pendingBy;
   const want = pending === '@me' ? me : pending !== undefined ? pending : $('byFilter').value;
   $('byFilter').innerHTML = '<option value="">Anyone</option>' + names.map(n => `<option>${esc(n)}</option>`).join('');
-  $('byFilter').value = names.includes(want) ? want : pending !== undefined ? '' : (names.includes(me) ? me : '');
+  // Keep whatever was selected (including "Anyone"); fall back to Anyone if that person isn't in this scan.
+  $('byFilter').value = names.includes(want) ? want : '';
 }
 
 function statusOf(it) {
@@ -1198,7 +1200,11 @@ function statusOf(it) {
   const t = S.targetIndex.get(key(it));
   if (!t) return { cls: 'new', label: 'New', title: 'Not found in target' };
   const tip = `Target last modified ${fmtDate(t.lastModifiedDate)} by ${t.lastModifiedByName || '?'}`;
-  if (t.lastModifiedDate > it.lastModifiedDate) return { cls: 'warn', label: 'Target newer ⚠', title: tip + ' — deploying will overwrite that change' };
+  // Timestamps within a minute almost always mean the same deploy landed in both orgs.
+  // This is a date check only; contents are not compared.
+  const diff = Date.parse(t.lastModifiedDate) - Date.parse(it.lastModifiedDate);
+  if (Math.abs(diff) <= 60000) return { cls: 'same', label: 'In Sync', title: tip + ' (same time as source; contents not compared)' };
+  if (diff > 0) return { cls: 'warn', label: 'Target Newer ⚠', title: tip + ' — deploying will overwrite that change' };
   return { cls: 'upd', label: 'Update', title: tip };
 }
 
@@ -1212,7 +1218,7 @@ function visibleItems() {
     (!only || !since || it.lastModifiedDate >= since) &&
     (!by || it.lastModifiedByName === by) &&
     (!q || (it.type + ' ' + it.fullName).toLowerCase().includes(q)) &&
-    (!st || statusOf(it)?.cls === st));
+    (!st || st.split(',').includes(statusOf(it)?.cls)));
   const { key: k, dir } = S.sort;
   const val = it => k === 'status' ? (statusOf(it)?.label || '') : (it[k] || '');
   return list.sort((a, b) => val(a) < val(b) ? -dir : val(a) > val(b) ? dir : 0);
