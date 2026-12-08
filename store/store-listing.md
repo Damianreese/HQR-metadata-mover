@@ -28,6 +28,7 @@ WHAT YOU GET
 • Reuse packages: deploy the same package to INT, then UAT, then production, with every result kept in Package History
 • Site admin and guest record owner usernames are matched to the right user in each sandbox and in production
 • Templates for the kinds of changes you make often
+• Sandbox Refresh Report: before a sandbox is refreshed, see what was changed in it and isn't in production yet, grouped by person, and save it as a backup package
 • Extra confirmation before anything touches a production org
 
 PRIVATE BY DESIGN
@@ -38,10 +39,10 @@ Requires the free Salesforce CLI from Salesforce. The app shows the download lin
 Free from House of Quintanilla-Reese LLC. Not affiliated with or endorsed by Salesforce, Inc. Salesforce is a trademark of Salesforce, Inc.
 
 ## What's new in this version  (Partner Center limit: 1,500 characters)
-• Experience Cloud sites: each site button now tells LWR sites from Aura sites and adds only the bundle that site uses. It also adds the site's generated static resource, and after a build it warns you if one is missing.
-• Choose Tests: with Run specified tests, pick from the target org's own test classes. Tests for the Apex in your package are suggested for you.
-• After a validation passes, Quick Deploy (or Deploy) is highlighted as the next step, and the collapsed Validate & Deploy step shows the result.
-• A simpler list of metadata types: groups in rows, a new UI group, the names Lightning Page and Page Layout, and one checkbox for all Experience Cloud site types.
+• New: Sandbox Refresh Report. Before a sandbox is refreshed, see what was changed in it since its last refresh and isn't in production yet. The refresh date is read from production for you. The list is grouped by person, with text to send them and a CSV, and one click saves everything at risk as a backup package to deploy back after the refresh.
+• Find Changes: a new In Sync status for components with the same last-modified time in both orgs, and a New & Update filter.
+• Modified By stays as you set it when you scan again.
+• The app version and the Salesforce CLI version in the header open their update pages, and remind you when it has been a while.
 • Smaller fixes and improvements.
 
 ## Product features  (up to 20, one per line)
@@ -56,6 +57,8 @@ Reuse one package from sandbox to UAT to production
 Package History with the result of every deploy
 Matches site usernames between sandboxes and production
 Templates for changes you make often
+Sandbox Refresh Report: what a refresh would remove, by person
+Back up at-risk sandbox changes before a refresh
 Extra confirmation for production orgs
 Private: no accounts, ads or tracking
 Salesforce deployment tool for admins, developers and consultants
@@ -137,6 +140,7 @@ builds, validations, deploys and rollbacks are all simulated and never touch a r
 2. An Experience Site added in one click, on the Package step
 3. A validation or deploy with results and code coverage
 4. Package History with Roll Back…
+5. Sandbox Refresh Report: pick bw-uat as the Source and bw-prod as the Target, then Run Report
 
 **Store logos:** Partner Center can use the icons already in the package. If it asks for a
 300×300 Store logo, use `store\StoreLogo-300.png`.

@@ -12,7 +12,7 @@ $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $AppName = 'HQR Metadata Mover'
-$Version = '1.0.1'
+$Version = '1.1.0'
 $Root = $PSScriptRoot
 # Packages, templates and the log live in Documents\HQR Metadata Mover, outside the program folder, so they
 # survive upgrades and uninstalling. A copy run from a folder that already has packages\ keeps using that folder.
