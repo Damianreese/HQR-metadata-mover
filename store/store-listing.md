@@ -41,7 +41,7 @@ Free from House of Quintanilla-Reese LLC. Not affiliated with or endorsed by Sal
 ## What's new in this version  (Partner Center limit: 1,500 characters)
 • New: Sandbox Refresh Report. Before a sandbox is refreshed, see what was changed in it since its last refresh and isn't in production yet. The refresh date is read from production for you. The list is grouped by person, with text to send them and a CSV, and one click saves everything at risk as a backup package to deploy back after the refresh.
 • The steps are now tabs along the top, with Scan Results and Activity History on tabs of their own, so the page stays short.
-• Scan Results: a new In Sync status for components with the same last-modified time in both orgs, and a New & Update filter.
+• Scan Results: a new In Sync status for components with the same last-modified time in both orgs, and clearer Target Status names: Not in Target, Source Newer, In Sync and Target Newer.
 • Modified By stays as you set it when you scan again.
 • The app version and the Salesforce CLI version in the header open their update pages, and remind you when it has been a while.
 • Smaller fixes and improvements.

@@ -55,7 +55,7 @@ The steps are tabs along the top. The Source and Target you picked show under th
    the Salesforce login page. Each org is labeled Sandbox, Developer Edition or **PRODUCTION**. **Rename** gives an org a
    friendlier nickname.
 2. **Find Metadata Changes.** Tick the types to look for and click **Scan Orgs**.
-3. **Scan Results.** Narrow the list with **Filter Results**. **Target newer ⚠** means someone
+3. **Scan Results.** Narrow the list with **Filter Results**. Each row has a **Target Status**: **Not in Target**, **Source Newer**, **In Sync** or **Target Newer**. **Target Newer** means someone
    changed that component in the target after your change, and deploying would overwrite it. Under **Experience Sites
    Found in Scan**, each button adds a whole site. Add the site's flows, profiles and other pieces yourself.
 4. **Build Package.** Check the selection, name the package and click **Build Package from Source**. Anything the scan didn't
@@ -102,7 +102,7 @@ A refresh replaces everything in a sandbox with a copy of the org it was made fr
      change in the Target looks the same. Types the Target couldn't list are here too.
    - **Safe:** already in the Target: the same last-modified time in both orgs, or Package History shows this version
      deployed there.
-   Each row also shows the component's Target Status from Scan Results (New, Update, In Sync or Target Newer ⚠) and,
+   Each row also shows the component's Target Status from Scan Results (Not in Target, Source Newer, In Sync or Target Newer) and,
    under **Why**, how the two orgs' copies compare.
 4. The list is grouped by who last changed each component. **Copy as Text** (for everyone, or for one person) gives
    you a message to send, and **Download CSV** gives you a spreadsheet. Both hold what's ticked under **Show**.

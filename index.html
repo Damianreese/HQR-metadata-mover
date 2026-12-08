@@ -22,7 +22,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
-header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--card); }
+header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
 header h1 { font-size: 17px; margin: 0; font-weight: 650; }
 header .sp { flex: 1; }
 main { max-width: 1240px; margin: 0 auto; padding: 18px 16px 60px; display: grid; gap: 16px; }
@@ -73,18 +73,21 @@ label.chk input { margin: 0; }
 .sideform { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .sideform input, .sideform select { width: 100%; }
 @media (max-width: 900px) { .step1 { grid-template-columns: 1fr; } }
-.top { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); }
-.tabs { display: flex; gap: 2px; padding: 0 12px; overflow-x: auto; border-top: 1px solid var(--line); }
-.tabs button { border: none; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 8px 9px 6px; min-height: 38px;
-  display: flex; gap: 7px; align-items: center; white-space: nowrap; color: var(--muted); font-size: 13px; }
-.tabs button:hover { color: var(--text); }
-.tabs button[aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
-.tabs .num { width: 20px; height: 20px; font-size: 12px; background: var(--code); color: var(--muted); font-weight: 600; }
+.top { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+.ctx { padding: 10px 20px 8px; font-size: 13px; color: var(--muted); }
+.ctx:empty { padding: 5px 0 0; }
+.tabs { display: flex; padding: 0 12px; overflow-x: auto; }
+.tabs button { position: relative; border: none; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; background: none; padding: 8px 14px 6px; min-height: 40px;
+  display: flex; gap: 7px; align-items: center; white-space: nowrap; color: var(--text); font-size: 13px; }
+/* A short line between neighbouring tabs. */
+.tabs button + button::before { content: ""; position: absolute; left: 0; top: 11px; bottom: 8px; border-left: 1px solid var(--line); }
+.tabs button:hover:not(:disabled) { border-color: transparent; background: var(--row-hover); }
+.tabs button[aria-selected=true], .tabs button[aria-selected=true]:hover:not(:disabled) { background: var(--card); border-bottom-color: var(--accent); font-weight: 650; }
+.tabs .num { width: 20px; height: 20px; font-size: 12px; font-weight: 600; background: none; color: var(--accent); border: 1.5px solid var(--accent); }
 .tabs button[aria-selected=true] .num { background: var(--accent); color: var(--accent-ink); }
-.tabs .tabn { font-weight: 400; }
+.tabs .tabn { font-weight: 400; font-size: 11px; padding: 0 6px; background: var(--line); color: var(--muted); }
+.tabs .tabn.fail { background: var(--bad-soft); color: var(--bad); }
 .tabs .tabn:empty { display: none; }
-.ctx { padding: 5px 20px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); background: var(--bg); }
-.ctx:empty { display: none; }
 main > [data-panel]:not(.on) { display: none; }
 .stepsum { font-weight: 400; font-size: 13px; color: var(--muted); }
 .histrow.archived { opacity: .6; }
@@ -222,6 +225,7 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
   <span class="sp"></span>
   <button id="btnStop" class="danger" title="Stop the local server">Stop Server</button>
 </header>
+<div class="ctx" id="sum1"></div>
 <nav class="tabs" id="tabs" role="tablist" aria-label="Steps">
   <button type="button" role="tab" data-tab="orgs" aria-selected="true"><span class="num">1</span> Connect Salesforce Orgs</button>
   <button type="button" role="tab" data-tab="find" aria-selected="false"><span class="num">2</span> Find Metadata Changes</button>
@@ -231,7 +235,6 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
   <button type="button" role="tab" data-tab="refresh" aria-selected="false"><span class="num">6</span> Sandbox Refresh Report <span class="badge tabn" id="tabnRefresh"></span></button>
   <button type="button" role="tab" data-tab="history" aria-selected="false"><span class="num">7</span> Activity History <span class="badge tabn" id="tabnHistory"></span></button>
 </nav>
-<div class="ctx" id="sum1"></div>
 </div>
 
 <dialog id="dlg">
@@ -375,9 +378,9 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
           <label class="f">Modified By <select id="byFilter"></select></label>
           <label class="f">Target Status
             <select id="statusFilter">
-              <option value="">Any</option><option value="new,upd">New &amp; Update</option>
-              <option value="new">New</option><option value="upd">Update</option>
-              <option value="same">In Sync</option><option value="warn">Target Newer ⚠</option>
+              <option value="">Any</option><option value="new,upd">Source Newer &amp; Not in Target</option>
+              <option value="upd">Source Newer</option><option value="new">Not in Target</option>
+              <option value="same">In Sync</option><option value="warn">Target Newer</option>
             </select>
           </label>
           <label class="f" style="flex:1;min-width:160px;max-width:340px">Search <input type="search" id="search" placeholder="type or name"></label>
@@ -390,7 +393,7 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
             <th style="width:30px"><input type="checkbox" id="checkAll" title="Select all shown"></th>
             <th data-sort="type">Type</th><th data-sort="fullName">Name</th>
             <th data-sort="lastModifiedDate">Modified</th><th data-sort="lastModifiedByName">By</th>
-            <th data-sort="status">In Target</th>
+            <th data-sort="status">Target Status</th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table>
@@ -1414,14 +1417,14 @@ function fillByFilter() {
 function statusOf(it) {
   if (!S.targetIndex) return null;
   const t = S.targetIndex.get(key(it));
-  if (!t) return { cls: 'new', label: 'New', title: 'Not found in target' };
+  if (!t) return { cls: 'new', label: 'Not in Target', title: 'Not found in target' };
   const tip = `Target last modified ${fmtDate(t.lastModifiedDate)} by ${t.lastModifiedByName || '?'}`;
   // Timestamps within a minute almost always mean the same deploy landed in both orgs.
   // This is a date check only; contents are not compared.
   const diff = Date.parse(t.lastModifiedDate) - Date.parse(it.lastModifiedDate);
   if (Math.abs(diff) <= 60000) return { cls: 'same', label: 'In Sync', title: tip + ' (same time as source; contents not compared)' };
-  if (diff > 0) return { cls: 'warn', label: 'Target Newer ⚠', title: tip + ' — deploying will overwrite that change' };
-  return { cls: 'upd', label: 'Update', title: tip };
+  if (diff > 0) return { cls: 'warn', label: 'Target Newer', title: tip + ' — deploying will overwrite that change' };
+  return { cls: 'upd', label: 'Source Newer', title: tip };
 }
 
 function visibleItems() {
@@ -2271,8 +2274,8 @@ function renderRefresh() {
     const pills = RF_ORDER.map(c => { const k = list.filter(r => r.cls === c).length; return k ? `<span class="badge ${RF_CLASSES[c].badge}">${k} ${RF_CLASSES[c].label.toLowerCase()}</span>` : ''; }).join(' ');
     return `<div class="rfperson"><div class="rfhead"><strong>${esc(name)}</strong> ${pills}
       <button class="link small" data-rfcopy="${esc(name)}" title="Copies this person's list to paste into a message">Copy as Text</button></div>
-      ${shown.length ? `<div class="tablewrap"><table><colgroup><col style="width:14%"><col style="width:21%"><col style="width:13%"><col style="width:11%"><col style="width:11%"><col></colgroup>
-      <thead><tr><th>Type</th><th>Name</th><th>Changed in ${esc(sl)}</th><th title="The Target Status from Scan Results">In ${esc(pl)}</th><th>Refresh Status</th><th>Why</th></tr></thead><tbody>
+      ${shown.length ? `<div class="tablewrap"><table><colgroup><col style="width:14%"><col style="width:20%"><col style="width:13%"><col style="width:12%"><col style="width:11%"><col></colgroup>
+      <thead><tr><th>Type</th><th>Name</th><th>Changed in ${esc(sl)}</th><th title="The same Target Status as in Scan Results. The Target here is ${esc(pl)}.">Target Status</th><th>Refresh Status</th><th>Why</th></tr></thead><tbody>
       ${shown.map(r => `<tr><td>${esc(r.it.type)}${r.it.isFolder ? ' <span class="muted small">(folder)</span>' : ''}</td><td class="name">${esc(r.it.fullName)}</td>
         <td class="date">${esc(fmtDate(r.it.lastModifiedDate))}</td>
         <td>${r.tgt ? `<span class="badge ${r.tgt.cls}" title="${esc(r.tgt.title)}">${esc(r.tgt.label)}</span>` : '<span class="muted" title="This type couldn\'t be listed there">—</span>'}</td>
@@ -2337,8 +2340,8 @@ function rfDownloadCsv() {
   const cell = v => { let x = String(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
   const when = iso => { const t = Date.parse(iso); return t > 864e5 ? localInput(t).replace('T', ' ') : ''; };
   const sl = orgLabel(RF.sbx), pl = orgLabel(RF.parent);
-  const out = [['Last Changed By', 'Type', 'Name', 'Last Changed', `In ${pl}`, 'Refresh Status', 'Why', 'Sandbox', 'Compared With']];
-  for (const [name, list] of rfGroups(rows)) for (const r of list) out.push([name, r.it.type, r.it.fullName, when(r.it.lastModifiedDate), r.tgt ? r.tgt.label.replace(' ⚠', '') : '', r.label, r.why, sl, pl]);
+  const out = [['Last Changed By', 'Type', 'Name', 'Last Changed', 'Target Status', 'Refresh Status', 'Why', 'Sandbox', 'Compared With']];
+  for (const [name, list] of rfGroups(rows)) for (const r of list) out.push([name, r.it.type, r.it.fullName, when(r.it.lastModifiedDate), r.tgt ? r.tgt.label : '', r.label, r.why, sl, pl]);
   // The BOM tells Excel the file is UTF-8.
   const blob = new Blob(['﻿' + out.map(l => l.map(cell).join(',')).join('\r\n') + '\r\n'], { type: 'text/csv' });
   const a = document.createElement('a');
