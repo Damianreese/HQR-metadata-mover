@@ -40,8 +40,8 @@ Free from House of Quintanilla-Reese LLC. Not affiliated with or endorsed by Sal
 
 ## What's new in this version  (Partner Center limit: 1,500 characters)
 • New: Sandbox Refresh Report. Before a sandbox is refreshed, see what was changed in it since its last refresh and isn't in production yet. The refresh date is read from production for you. The list is grouped by person, with text to send them and a CSV, and one click saves everything at risk as a backup package to deploy back after the refresh.
-• The steps are now tabs along the top, with Scan Results and History on tabs of their own, so the page stays short.
-• Scan Results: a new In Sync status for components with the same last-modified time in both orgs, and clearer Target Status names: Not in Target, Source Newer, In Sync and Target Newer.
+• The steps are now tabs along the top, with Choose Components and History on tabs of their own, so the page stays short.
+• Choose Components: a new In Sync status for components with the same last-modified time in both orgs, and clearer Target Status names: Not in Target, Source Newer, In Sync and Target Newer.
 • Modified By stays as you set it when you scan again.
 • The app version and the Salesforce CLI version in the header open their update pages, and remind you when it has been a while.
 • Smaller fixes and improvements.
@@ -137,7 +137,7 @@ usernames or components: open the app, then open `http://localhost:8770/?demo` i
 (F12 > device toolbar can set the exact 1366×768 size). Demo mode shows a made-up company
 ("Brightwater Health") with three orgs, changes, an Experience site and package history; scans,
 builds, validations, deploys and rollbacks are all simulated and never touch a real org. Suggested shots:
-1. Scan Results with the filters
+1. Choose Components with the filters
 2. An Experience Site added in one click, on the Package step
 3. A validation or deploy with results and code coverage
 4. Package History with Roll Back…

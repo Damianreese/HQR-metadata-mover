@@ -49,13 +49,15 @@ you (or your IT department) can read before running it.
 
 ## Using it
 
-The steps are tabs along the top. The Source and Target you picked show under them on every tab.
+The steps are tabs along the top. The Source and Target you picked show above them on every tab. In a narrow window
+the tabs switch to short names (Orgs, Find, Choose…); hover over one for its full name. To fit more on a small
+screen, zoom the page out with **Ctrl + minus** (**⌘ + minus** on a Mac) or Ctrl + mouse wheel, and back with **Ctrl + 0**.
 
 1. **Connect Salesforce Orgs.** Pick the source (where you made changes) and the target. **Connect an Org…** logs in to a new one through
    the Salesforce login page. Each org is labeled Sandbox, Developer Edition or **PRODUCTION**. **Rename** gives an org a
    friendlier nickname.
 2. **Find Metadata Changes.** Tick the types to look for and click **Scan Orgs**.
-3. **Scan Results.** Narrow the list with **Filter Results**. Each row has a **Target Status**: **Not in Target**, **Source Newer**, **In Sync** or **Target Newer**. **Target Newer** means someone
+3. **Choose Components.** Tick the components to move. Narrow the list with **Filter Results**. Each row has a **Target Status**: **Not in Target**, **Source Newer**, **In Sync** or **Target Newer**. **Target Newer** means someone
    changed that component in the target after your change, and deploying would overwrite it. Under **Experience Sites
    Found in Scan**, each button adds a whole site. Add the site's flows, profiles and other pieces yourself.
 4. **Build Package.** Check the selection, name the package and click **Build Package from Source**. Anything the scan didn't
@@ -102,7 +104,7 @@ A refresh replaces everything in a sandbox with a copy of the org it was made fr
      change in the Target looks the same. Types the Target couldn't list are here too.
    - **Safe:** already in the Target: the same last-modified time in both orgs, or Package History shows this version
      deployed there.
-   Each row also shows the component's Target Status from Scan Results (Not in Target, Source Newer, In Sync or Target Newer) and,
+   Each row also shows the component's Target Status from Choose Components (Not in Target, Source Newer, In Sync or Target Newer) and,
    under **Why**, how the two orgs' copies compare.
 4. The list is grouped by who last changed each component. **Copy as Text** (for everyone, or for one person) gives
    you a message to send, and **Download CSV** gives you a spreadsheet. Both hold what's ticked under **Show**.
@@ -115,7 +117,7 @@ A refresh replaces everything in a sandbox with a copy of the org it was made fr
 - "Last Changed By" is whoever last saved or deployed the component in the sandbox, who may not be its author.
 - Managed-package components are left out.
 - A scan of the same two orgs and types from Find Metadata Changes is reused. **Rescan** scans again.
-- The comparison goes by last-modified dates, like Scan Results. Contents are not compared.
+- The comparison goes by last-modified dates, like Choose Components. Contents are not compared.
 
 ### Rollback
 

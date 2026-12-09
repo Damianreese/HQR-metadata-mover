@@ -87,7 +87,11 @@ label.chk input { margin: 0; }
 .tabs button:hover:not(:disabled) { border-color: transparent; border-bottom-color: var(--line); background: var(--row-hover); }
 .tabs button[aria-selected=true], .tabs button[aria-selected=true]:hover:not(:disabled) { background: var(--card); border-color: var(--line); border-bottom-color: var(--card);
   box-shadow: inset 0 3px 0 var(--accent); font-weight: 650; }
+/* Narrower windows (a small laptop, or a zoomed-in page): smaller tabs, then short names. The full name stays in the tooltip. */
+.tabs .ls { display: none; }
 @media (max-width: 1250px) { .tabs button { font-size: 12px; padding: 8px 4px 7px; gap: 4px; } .tabs .num { width: 18px; height: 18px; font-size: 11px; } }
+@media (max-width: 1060px) { .tabs .lf { display: none; } .tabs .ls { display: inline; } }
+@media (max-width: 560px) { .tabs .ls { display: none; } .tabs button[aria-selected=true] .ls { display: inline; } }
 main > [data-panel].on:not([data-panel].on ~ [data-panel].on) { border-top: none; border-radius: 0 0 10px 10px; }
 main > .notice:not([hidden]) { margin-top: 16px; }
 .tabs .num { width: 20px; height: 20px; font-size: 12px; font-weight: 600; background: none; color: var(--accent); border: 1.5px solid var(--accent); }
@@ -240,13 +244,13 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
 </header>
 <div class="ctx" id="sum1"></div>
 <nav class="tabs" id="tabs" role="tablist" aria-label="Steps">
-  <button type="button" role="tab" data-tab="orgs" aria-selected="true"><span class="num">1</span> Connect Salesforce Orgs</button>
-  <button type="button" role="tab" data-tab="find" aria-selected="false"><span class="num">2</span> Find Metadata Changes</button>
-  <button type="button" role="tab" data-tab="results" aria-selected="false"><span class="num">3</span> Scan Results <span class="badge tabn" id="tabnResults"></span></button>
-  <button type="button" role="tab" data-tab="package" aria-selected="false"><span class="num">4</span> Build Package <span class="badge tabn" id="tabnPackage"></span></button>
-  <button type="button" role="tab" data-tab="deploy" aria-selected="false"><span class="num">5</span> Validate &amp; Deploy</button>
-  <button type="button" role="tab" data-tab="refresh" aria-selected="false"><span class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></span> Sandbox Refresh <span class="badge tabn" id="tabnRefresh"></span></button>
-  <button type="button" role="tab" data-tab="history" aria-selected="false"><span class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9l6 3.5"/></svg></span> History <span class="badge tabn" id="tabnHistory"></span></button>
+  <button type="button" role="tab" title="Connect Salesforce Orgs" data-tab="orgs" aria-selected="true"><span class="num">1</span> <span class="lf">Connect Salesforce Orgs</span><span class="ls">Orgs</span></button>
+  <button type="button" role="tab" title="Find Metadata Changes" data-tab="find" aria-selected="false"><span class="num">2</span> <span class="lf">Find Metadata Changes</span><span class="ls">Find</span></button>
+  <button type="button" role="tab" title="Choose Components" data-tab="results" aria-selected="false"><span class="num">3</span> <span class="lf">Choose Components</span><span class="ls">Choose</span> <span class="badge tabn" id="tabnResults"></span></button>
+  <button type="button" role="tab" title="Build Package" data-tab="package" aria-selected="false"><span class="num">4</span> <span class="lf">Build Package</span><span class="ls">Package</span> <span class="badge tabn" id="tabnPackage"></span></button>
+  <button type="button" role="tab" title="Validate &amp; Deploy" data-tab="deploy" aria-selected="false"><span class="num">5</span> <span class="lf">Validate &amp; Deploy</span><span class="ls">Deploy</span></button>
+  <button type="button" role="tab" title="Sandbox Refresh" data-tab="refresh" aria-selected="false"><span class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></span> <span class="lf">Sandbox Refresh</span><span class="ls">Refresh</span> <span class="badge tabn" id="tabnRefresh"></span></button>
+  <button type="button" role="tab" title="History" data-tab="history" aria-selected="false"><span class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9l6 3.5"/></svg></span> <span class="lf">History</span><span class="ls">History</span> <span class="badge tabn" id="tabnHistory"></span></button>
 </nav>
 </div>
 
@@ -424,7 +428,7 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
       <span><b>Package Components</b> &nbsp;<span id="selCount">0 components</span></span>
       <button id="btnClearSel" class="danger small" hidden>Clear All</button>
     </div>
-    <div id="selEmpty" class="muted small">Tick components under Scan Results, or add them by hand below.</div>
+    <div id="selEmpty" class="muted small">Tick components under Choose Components, or add them by hand below.</div>
     <div id="selBox" class="selbox" hidden></div>
     <div class="row" style="margin-top:16px">
       <label class="f" style="flex:1"><span>Add by Hand (one per line, as <code>Type: Name</code>)</span>
@@ -2205,7 +2209,7 @@ function buildRefreshRows() {
     const st = statusOf(it);
     if (dated ? t < since : (st.cls !== 'new' || S.targetUnlisted.has(it.type))) continue;
     if (/^installed/.test(it.manageableState)) { RF.managed++; continue; }
-    // Types the other org couldn't list show no Target Status, as in Scan Results.
+    // Types the other org couldn't list show no Target Status, as under Choose Components.
     const tgt = S.targetUnlisted.has(it.type) ? null : st;
     RF.rows.push({ it, tgt, by: it.lastModifiedByName || '(not recorded)', ...rfClassify(it, st, t, dated, cover, sl, pl) });
   }
@@ -2286,7 +2290,7 @@ function renderRefresh() {
     return `<div class="rfperson"><div class="rfhead"><strong>${esc(name)}</strong> ${pills}
       <button class="link small" data-rfcopy="${esc(name)}" title="Copies this person's list to paste into a message">Copy as Text</button></div>
       ${shown.length ? `<div class="tablewrap"><table><colgroup><col style="width:14%"><col style="width:20%"><col style="width:13%"><col style="width:12%"><col style="width:11%"><col></colgroup>
-      <thead><tr><th>Type</th><th>Name</th><th>Changed in ${esc(sl)}</th><th title="The same Target Status as in Scan Results. The Target here is ${esc(pl)}.">Target Status</th><th>Refresh Status</th><th>Why</th></tr></thead><tbody>
+      <thead><tr><th>Type</th><th>Name</th><th>Changed in ${esc(sl)}</th><th title="The same Target Status as under Choose Components. The Target here is ${esc(pl)}.">Target Status</th><th>Refresh Status</th><th>Why</th></tr></thead><tbody>
       ${shown.map(r => `<tr><td>${esc(r.it.type)}${r.it.isFolder ? ' <span class="muted small">(folder)</span>' : ''}</td><td class="name">${esc(r.it.fullName)}</td>
         <td class="date">${esc(fmtDate(r.it.lastModifiedDate))}</td>
         <td>${r.tgt ? `<span class="badge ${r.tgt.cls}" title="${esc(r.tgt.title)}">${esc(r.tgt.label)}</span>` : '<span class="muted" title="This type couldn\'t be listed there">—</span>'}</td>
