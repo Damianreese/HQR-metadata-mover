@@ -44,6 +44,20 @@ function Find-AppBrowser {
   }
   $null
 }
+# The private browser profile folder for the app window, created in $Parent. Chrome and Edge build the
+# window's taskbar identity from this folder's name and the URL's host (not its port), so the name must
+# differ from other apps' localhost windows: older versions used plain "browser-profile", as HQR NetDash
+# does, and Windows grouped both apps under one taskbar button. An old folder is renamed so the page's
+# saved settings carry over; if its window is still open, it's used this time and renamed next time.
+function Get-BrowserProfileDir([string]$Parent) {
+  $dir = Join-Path $Parent 'mm-browser-profile'
+  $old = Join-Path $Parent 'browser-profile'
+  if ((Test-Path $old) -and -not (Test-Path $dir)) {
+    try { [IO.Directory]::Move($old, $dir) } catch { return $old }
+  }
+  [void][IO.Directory]::CreateDirectory($dir)
+  $dir
+}
 function Open-AppWindow([string]$Url) {
   if ($NoBrowser) { return }
   try {
@@ -52,9 +66,8 @@ function Open-AppWindow([string]$Url) {
     # A private browser profile just for this window: keeps it out of the person's tabs and keeps the
     # browser from stamping their profile picture on the taskbar icon.
     # It sits next to the program, except where the program folder is read-only (the Microsoft Store version).
-    $profileDir = Join-Path $Root 'browser-profile'
-    try { [void][IO.Directory]::CreateDirectory($profileDir) }
-    catch { $profileDir = Join-Path $env:LOCALAPPDATA "$AppName\browser-profile" }
+    try { $profileDir = Get-BrowserProfileDir $Root }
+    catch { $profileDir = Get-BrowserProfileDir (Join-Path $env:LOCALAPPDATA $AppName) }
     # Fit the window inside the main screen's usable area (above the taskbar), centered.
     $w = 1400; $h = 940; $x = 40; $y = 20
     try {

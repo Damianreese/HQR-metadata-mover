@@ -38,7 +38,7 @@ $pattern = [regex]::Escape($dest) + '\\server\.ps1'
 Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
     Where-Object { $_.CommandLine -match $pattern } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*$dest\browser-profile*" } |
+Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*$dest\*browser-profile*" } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Milliseconds 800
 

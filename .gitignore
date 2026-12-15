@@ -15,5 +15,5 @@ dist/
 server.log
 server-previous.log
 running.json
-browser-profile/
+*browser-profile/
 tools/

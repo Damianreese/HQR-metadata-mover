@@ -19,7 +19,7 @@ Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
     Where-Object { $_.CommandLine -match $pattern } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 # ...and its app window, which uses a browser profile inside the install folder.
-Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*$InstallDir\browser-profile*" } |
+Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*$InstallDir\*browser-profile*" } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Start-Sleep -Seconds 1
 
