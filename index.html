@@ -5,33 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HQR Metadata Mover</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b6bcb' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='2.5' width='9' height='9' rx='2'/%3E%3Crect x='12.5' y='12.5' width='9' height='9' rx='2'/%3E%3Cpath d='M14.5 5H17a3 3 0 0 1 3 3v1.5M17.6 7.6 20 10l2.4-2.4M9.5 19H7a3 3 0 0 1-3-3v-1.5M6.4 16.4 4 14l-2.4 2.4'/%3E%3C/svg%3E">
+<script>
+// Light or dark is settled before anything is drawn, so the window doesn't flash. Settings calls this again.
+function applyTheme(t) {
+  const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+}
+{
+  let t = null;
+  try { t = JSON.parse(localStorage.getItem((new URLSearchParams(location.search).has('demo') ? 'mmdemo.' : 'mm.') + 'theme')); } catch { }
+  applyTheme(t);
+}
+</script>
 <style>
 :root {
+  color-scheme: light;
   --bg: #f5f6f8; --card: #ffffff; --text: #1d2330; --muted: #677085; --line: #e1e4ea;
   --accent: #0b6bcb; --accent-ink: #ffffff; --accent-soft: #e6f0fb;
   --ok: #1b7f4b; --ok-soft: #e3f4ea; --warn: #9a5b00; --warn-soft: #fff2db;
-  --bad: #b42318; --bad-soft: #fde8e6; --row-hover: #f2f5fa; --code: #f0f2f5;
+  --bad: #b42318; --bad-soft: #fde8e6; --row-hover: #f2f5fa; --code: #f0f2f5; --accent-tint: #f7fafe; --accent-line: #a9cbee;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12151b; --card: #1a1f27; --text: #e6e9ef; --muted: #98a1b3; --line: #2c3340;
-    --accent: #4c9be8; --accent-ink: #0b1220; --accent-soft: #1d2b3d;
-    --ok: #5cc98d; --ok-soft: #173326; --warn: #e8b04c; --warn-soft: #362a14;
-    --bad: #f07b6f; --bad-soft: #3a1c1a; --row-hover: #212835; --code: #11151b;
-  }
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #12151b; --card: #1a1f27; --text: #e6e9ef; --muted: #98a1b3; --line: #2c3340;
+  --accent: #4c9be8; --accent-ink: #0b1220; --accent-soft: #1d2b3d;
+  --ok: #5cc98d; --ok-soft: #173326; --warn: #e8b04c; --warn-soft: #362a14;
+  --bad: #f07b6f; --bad-soft: #3a1c1a; --row-hover: #212835; --code: #11151b; --accent-tint: #1b222c; --accent-line: #33557a;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
 header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
 header h1 { font-size: 17px; margin: 0; font-weight: 650; }
 header .sp { flex: 1; }
-main { max-width: 1240px; margin: 0 auto; padding: 0 16px 60px; display: grid; gap: 16px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
-.card h2 { margin: 0 0 12px; font-size: 15px; display: flex; align-items: center; gap: 10px; }
+main { max-width: 1320px; margin: 0 auto; padding: 0 16px 60px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 26px 28px 28px; }
+.card h2 { margin: 0 0 18px; font-size: 15px; display: flex; align-items: center; gap: 10px; }
 .num { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: inline-grid; place-items: center; font-size: 13px; }
-.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.row + .row { margin-top: 10px; }
-label.f { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+/* The space between blocks inside a card, and the bigger one above a row of buttons. */
+.gap { margin-top: 22px; }
+.actions { margin-top: 30px; }
+.gap:empty { display: none; }
+label.f { display: grid; gap: 5px; font-size: 12px; color: var(--muted); }
+label.f .fh { font-size: 15px; font-weight: 650; color: var(--text); margin-bottom: 3px; }
+.row.fhrow { align-items: end; margin-top: 30px; }
 input, select, textarea, button { font: inherit; color: inherit; }
 input[type=text], input[type=search], input[type=datetime-local], select, textarea {
   background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-height: 32px; }
@@ -51,31 +68,33 @@ button.link { border: none; background: none; color: var(--accent); padding: 0 4
 .badge.upd { background: var(--ok-soft); color: var(--ok); }
 .badge.warn { background: var(--warn-soft); color: var(--warn); }
 .orgs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: start; }
-.orgbox { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px; }
+.orgbox { border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: grid; gap: 10px; }
 .orgbox select { width: 100%; }
 .orgmeta { font-size: 12px; color: var(--muted); min-height: 18px; }
-.step1 { display: grid; grid-template-columns: 1fr 270px; gap: 16px; align-items: start; }
-.orgside { display: grid; gap: 8px; border: 3px solid var(--accent); border-radius: 10px; padding: 12px; background: var(--accent-soft); }
+#btnSwap { align-self: center; }
+.step1 { display: grid; grid-template-columns: 1fr 280px; gap: 20px; align-items: start; }
+.orgside { display: grid; gap: 10px; border: 1px solid var(--accent-line); border-radius: 8px; padding: 14px 16px; background: var(--accent-tint); }
 .orgside .sideform, .orgside > button { background: var(--card); }
 .orgside > button { justify-self: stretch; text-align: left; }
-.connhead { cursor: pointer; user-select: none; font-weight: 600; font-size: 13px; padding: 2px 0; display: flex; align-items: center; }
-.connhead .chev { margin-left: auto; color: var(--muted); font-size: 13px; transition: transform .15s; }
-#connBox.closed .connhead .chev { transform: rotate(-90deg); }
+button.connhead { width: 100%; border: 0; background: none; font-weight: 600; font-size: 13px; padding: 2px 0; display: flex; align-items: center; justify-content: space-between; }
+/* A solid triangle, big enough to see and hit: down when open. Closed, it points at what it opens. */
+.chev { width: 18px; height: 18px; flex: none; fill: var(--accent); transition: transform .15s; }
+#connBox.closed .chev { transform: rotate(90deg); }
 #connBox.closed .connbody { display: none; }
-fieldset.filters { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px 12px; margin: 14px 0 0; }
+fieldset.filters { border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px 16px; margin: 22px 0 0; }
 fieldset.filters legend { font-size: 12px; font-weight: 600; color: var(--muted); padding: 0 6px; }
-fieldset.filters .f { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+fieldset.filters .f { display: grid; gap: 5px; font-size: 12px; color: var(--muted); }
 label.chk { display: flex; gap: 5px; align-items: center; font-size: 12px; color: var(--muted); cursor: pointer; }
 label.chk input { margin: 0; }
 .connlist { display: grid; gap: 6px; margin: 6px 0 8px; max-height: 220px; overflow: auto; }
 .connlist .c { font-size: 12px; line-height: 1.3; }
 .connlist .c b { font-size: 13px; }
-.sideform { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
-.sideform input, .sideform select { width: 100%; }
+.sideform { display: grid; gap: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+.sideform input[type=text], .sideform select { width: 100%; }
 @media (max-width: 900px) { .step1 { grid-template-columns: 1fr; } }
 .top { position: sticky; top: 0; z-index: 5; background: var(--bg); }
 /* The tabs line up with the cards below and the selected one joins the first card, like tabs on a folder. */
-.ctx, .tabs { width: calc(100% - 32px); max-width: 1208px; margin: 0 auto; }
+.ctx, .tabs { width: calc(100% - 32px); max-width: 1288px; margin: 0 auto; }
 .ctx { padding: 10px 2px 8px; font-size: 13px; color: var(--muted); }
 .ctx:empty { padding: 5px 0 0; }
 .tabs { display: flex; overflow-x: auto; }
@@ -89,10 +108,12 @@ label.chk input { margin: 0; }
   box-shadow: inset 0 3px 0 var(--accent); font-weight: 650; }
 /* Narrower windows (a small laptop, or a zoomed-in page): smaller tabs, then short names. The full name stays in the tooltip. */
 .tabs .ls { display: none; }
-@media (max-width: 1250px) { .tabs button { font-size: 12px; padding: 8px 4px 7px; gap: 4px; } .tabs .num { width: 18px; height: 18px; font-size: 11px; } }
+@media (max-width: 1330px) { .tabs button { font-size: 12px; padding: 8px 4px 7px; gap: 4px; } .tabs .num { width: 18px; height: 18px; font-size: 11px; } }
 @media (max-width: 1060px) { .tabs .lf { display: none; } .tabs .ls { display: inline; } }
 @media (max-width: 560px) { .tabs .ls { display: none; } .tabs button[aria-selected=true] .ls { display: inline; } }
-main > [data-panel].on:not([data-panel].on ~ [data-panel].on) { border-top: none; border-radius: 0 0 10px 10px; }
+:root:not([data-tabs=left]) main > .first { border-top: none; border-radius: 0 0 10px 10px; }
+/* A banner between the tabs and the card: they no longer touch, so the card is whole again. */
+:root:not([data-tabs=left]) main > .notice:not([hidden]) ~ .first { border-top: 1px solid var(--line); border-radius: 10px; }
 main > .notice:not([hidden]) { margin-top: 16px; }
 .tabs .num { width: 20px; height: 20px; font-size: 12px; font-weight: 600; background: none; color: var(--accent); border: 1.5px solid var(--accent); }
 .tabs .num svg { width: 12px; height: 12px; }
@@ -100,13 +121,31 @@ main > .notice:not([hidden]) { margin-top: 16px; }
 .tabs .tabn { font-weight: 400; font-size: 11px; padding: 0 6px; background: var(--line); color: var(--muted); }
 .tabs .tabn.fail { background: var(--bad-soft); color: var(--bad); }
 .tabs .tabn:empty { display: none; }
+/* Tabs on the left (Settings): the same buttons in a column beside the page. */
+:root[data-tabs=left] .shell { display: grid; grid-template-columns: 226px minmax(0, 1fr); max-width: 1560px; margin: 0 auto; align-items: start; }
+:root[data-tabs=left] main { width: 100%; padding-top: 18px; }
+:root[data-tabs=left] .ctx { max-width: 1528px; padding-bottom: 10px; }
+:root[data-tabs=left] .top { border-bottom: 1px solid var(--line); }
+:root[data-tabs=left] .tabs { flex-direction: column; gap: 3px; position: sticky; top: calc(var(--topH, 100px) + 18px); width: auto; margin: 18px 0 18px 16px; max-height: calc(100vh - var(--topH, 100px) - 36px); overflow: hidden auto; }
+:root[data-tabs=left] .tabs button { flex: none; justify-content: flex-start; gap: 10px; min-height: 42px; padding: 8px 12px; font-size: 13px; border: 1px solid transparent; border-radius: 8px; }
+:root[data-tabs=left] .tabs button::before { display: none; }
+:root[data-tabs=left] .tabs button[aria-selected=true] { background: var(--card); border-color: var(--line); box-shadow: inset 3px 0 0 var(--accent); }
+:root[data-tabs=left] .tabs .num { width: 20px; height: 20px; flex: none; font-size: 12px; }
+:root[data-tabs=left] .tabs .tabn { margin-left: auto; }
+:root[data-tabs=left] .tabs .lf { display: inline; }
+:root[data-tabs=left] .tabs .ls { display: none; }
+@media (max-width: 900px) {
+  :root[data-tabs=left] .shell { grid-template-columns: 68px minmax(0, 1fr); }
+  :root[data-tabs=left] .tabs .lf, :root[data-tabs=left] .tabs .tabn { display: none; }
+  :root[data-tabs=left] .tabs button { justify-content: center; }
+}
 main > [data-panel]:not(.on) { display: none; }
 .stepsum { font-weight: 400; font-size: 13px; color: var(--muted); }
-div.stepsum, .lead { margin-bottom: 12px; font-size: 14px; color: var(--muted); }
+div.stepsum, .lead { margin-bottom: 20px; font-size: 14px; color: var(--muted); }
 div.stepsum:empty { display: none; }
 .lead b, div.stepsum b { color: var(--text); font-weight: 650; }
-/* With the tab's name as the page title, the first card needs a little more room at the top. */
-main > [data-panel].on:not([data-panel].on ~ [data-panel].on) { padding-top: 20px; }
+/* The first card sits right under the tabs, so it needs more room at the top. */
+main > .first { padding-top: 36px; }
 .histrow.archived { opacity: .6; }
 @media (max-width: 760px) { .orgs { grid-template-columns: 1fr; } }
 .badge.dev { background: var(--accent-soft); color: var(--accent); }
@@ -121,20 +160,25 @@ button.ready { border-color: var(--accent); color: var(--accent); font-weight: 6
 .typegroup .kindkey { margin: -2px 0 6px; line-height: 1.5; }
 .typegroup .h4btns { display: flex; gap: 6px; }
 .typegroup .expnote { margin: 4px 0 2px 20px; line-height: 1.5; }
-.notice { border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+.notice { border-radius: 8px; padding: 12px 16px; font-size: 13px; }
+.notice button.link { font-weight: 600; text-decoration: underline; color: inherit; }
 .notice.warn { background: var(--warn-soft); color: var(--warn); }
 .notice.bad { background: var(--bad-soft); color: var(--bad); }
 .notice.ok { background: var(--ok-soft); color: var(--ok); }
 .notice.info { background: var(--accent-soft); color: var(--accent); }
 details.types summary { cursor: pointer; color: var(--accent); }
+details.fold > summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+details.fold[open] > summary { margin-bottom: 12px; }
 /* At most three groups to a row: each column is at least a third of the width (minus the gaps), or 230px when narrower. */
-.typegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(230px, calc((100% - 24px) / 3)), 1fr)); gap: 12px; margin-top: 10px; }
-.typegroup { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
-.typegroup h4 { margin: 0 0 6px; font-size: 12px; display: flex; justify-content: space-between; }
+.typegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(230px, calc((100% - 28px) / 3)), 1fr)); gap: 14px; margin-top: 14px; }
+.typegroup { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.typegroup textarea { display: block; margin-top: 8px; resize: vertical; }
+.typegroup h4 { margin: 0 0 8px; font-size: 12px; display: flex; justify-content: space-between; }
+.typegroup h4 label { font-size: 12px; }
 .typegroup label { display: flex; gap: 6px; align-items: center; font-size: 13px; }
-.tablewrap { max-height: 520px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 10px; }
+.tablewrap { max-height: 520px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 18px; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
-th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { position: sticky; top: 0; background: var(--card); font-weight: 600; font-size: 12px; color: var(--muted); cursor: pointer; user-select: none; white-space: nowrap; }
 tbody tr:hover { background: var(--row-hover); }
 td.name { word-break: break-word; }
@@ -142,22 +186,26 @@ td.date { white-space: nowrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 12px; background: var(--code); }
 .chip button { min-height: 0; padding: 0 6px; border: none; background: none; color: var(--muted); }
-.selgroup { margin-bottom: 8px; }
+.chip.plain { padding-right: 10px; }
+.selgroup + .selgroup { margin-top: 12px; }
 .selgroup > div:first-child { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
-.selbox { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.selbox { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
 pre { background: var(--code); border-radius: 6px; padding: 10px; overflow: auto; font-size: 12px; max-height: 300px; margin: 6px 0 0; }
 .bar { height: 8px; border-radius: 4px; background: var(--code); overflow: hidden; }
 .bar > div { height: 100%; background: var(--accent); transition: width .3s; }
 .bar.bad > div { background: var(--bad); }
 .progress { display: grid; grid-template-columns: 110px 1fr 90px; gap: 8px; align-items: center; font-size: 12px; margin-top: 8px; }
-.hist { display: grid; gap: 8px; }
-.histrow { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: center; }
+.hist { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.histrow { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; grid-template-columns: 1fr auto; gap: 10px 14px; align-items: center; }
+.histrow.shut { grid-template-columns: 1fr; padding: 8px 16px; }
+button.histtoggle { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; font-weight: 600; text-align: left; }
+.histtoggle .chev { width: 14px; height: 14px; }
+.histrow.shut .histtoggle .chev { transform: rotate(-90deg); }
 .histmain { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; min-width: 0; }
 .histbtns { display: flex; gap: 6px; justify-content: flex-end; }
 .histline2, .rbpoints { grid-column: 1 / -1; }
 .histline2 { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 @media (max-width: 900px) { .histrow { grid-template-columns: 1fr; } .histbtns { justify-content: flex-start; flex-wrap: wrap; } }
-.histrow .t { font-weight: 600; }
 .rbpoints { display: grid; gap: 4px; border-top: 1px dashed var(--line); padding-top: 6px; }
 .rbrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 #log { font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; max-height: 220px; overflow: auto; }
@@ -177,7 +225,7 @@ dialog#testDlg::backdrop { background: rgba(15, 20, 30, .45); }
 .testlist label { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; font-size: 13px; }
 .testlist .why { font-size: 12px; color: var(--muted); }
 .dlgbtns { justify-content: flex-end; margin-top: 16px; }
-button.danger-fill { background: var(--bad); border-color: var(--bad); color: #fff; }
+button.danger-fill { background: var(--bad); border-color: var(--bad); color: var(--accent-ink); }
 #staleBanner { display: flex; gap: 10px; align-items: center; }
 .brand { display: flex; align-items: center; gap: 9px; }
 .brand svg { width: 24px; height: 24px; color: var(--accent); flex: none; }
@@ -187,9 +235,51 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: #f
 .credit .who b { color: var(--text); font-weight: 650; }
 .credit a { color: var(--accent); text-decoration: none; font-weight: 550; }
 .credit a:hover { text-decoration: underline; }
-.privacy { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; font-size: 12.5px; }
-.privacy svg { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--ok); }
-.credit .fine { margin-top: 4px; font-size: 12px; }
+.credit .fine { margin-top: 6px; font-size: 12px; }
+footer.credit { margin-top: 34px; padding: 18px 28px; }
+/* Start and Settings */
+.card h2.hero { font-size: 24px; font-weight: 650; letter-spacing: -.01em; margin-bottom: 10px; text-wrap: balance; }
+.herotext { margin: 0; max-width: 68ch; font-size: 15px; line-height: 1.55; color: var(--muted); }
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 28px; }
+@media (max-width: 760px) { .checks { grid-template-columns: 1fr; } }
+.checkbox { border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; font-size: 13px; }
+.checkhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 14px; }
+.checkbox ul { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow: auto; display: grid; gap: 8px; color: var(--text); }
+.checkbox .row { margin-top: 14px; }
+.setrow { display: flex; justify-content: space-between; align-items: center; gap: 14px 28px; flex-wrap: wrap; padding: 16px 0; border-top: 1px solid var(--line); }
+h2 + .setrow { border-top: 0; padding-top: 4px; }
+.setrow > :first-child { flex: 1 1 340px; }
+.setrow b { font-weight: 600; }
+.setrow .small { margin-top: 3px; }
+.path { overflow-wrap: anywhere; }
+.pathrow { flex-wrap: nowrap; }
+.pathrow input { flex: 1; min-width: 0; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; padding: 3px; background: var(--code); }
+.seg label { position: relative; cursor: pointer; }
+.seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.seg span { display: block; padding: 5px 14px; border-radius: 6px; font-size: 13px; color: var(--muted); }
+.seg input:checked + span { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+:root[data-theme=dark] .seg input:checked + span { background: var(--line); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+input.switch { appearance: none; width: 40px; height: 22px; margin: 0; border-radius: 999px; background: var(--muted); position: relative; cursor: pointer; flex: none; transition: background .15s; }
+input.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--accent-ink); transition: transform .15s; }
+input.switch:checked { background: var(--accent); }
+input.switch:checked::after { transform: translateX(18px); }
+input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.faq details { border-top: 1px solid var(--line); padding: 13px 0; }
+.faq details:first-child { border-top: 0; padding-top: 0; }
+.faq summary { cursor: pointer; font-weight: 600; }
+.faq p { margin: 12px 0 0 16px; max-width: 78ch; color: var(--muted); }
+/* A few plain facts, one to a line: a label and its value. */
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 12px 20px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; }
+.facts .k { color: var(--muted); }
+.facts select { max-width: 100%; min-width: min(260px, 100%); }
+.facts .row { min-width: 0; }
+.facts .badge, .histrow .badge { white-space: normal; }
+.tplrow { align-items: end; }
+.tplrow #tplInfo { padding-bottom: 7px; }
+#stoppedBar { border-radius: 0; padding: 14px 20px; }
+#btnStop.counting { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); font-weight: 600; font-variant-numeric: tabular-nums; }
 .menuwrap { position: relative; }
 .menu { position: absolute; right: 0; bottom: calc(100% + 6px); min-width: 230px; z-index: 20; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.16); }
 .menu a, .menu button { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; text-decoration: none; }
@@ -211,8 +301,8 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
 .updhint button { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; font-weight: 550; }
 .updhint button:hover { text-decoration: underline; }
 /* Sandbox Refresh Report: one tile per outcome, then one block per person. */
-.rftiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
-.rftile { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.rftiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 24px; }
+.rftile { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 12px 16px; }
 .rftile .n { font-size: 22px; font-weight: 650; line-height: 1.2; }
 .rftile .l { font-weight: 600; font-size: 13px; }
 .rftile.risk { border-left-color: var(--bad); } .rftile.risk .n { color: var(--bad); }
@@ -221,9 +311,9 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
 .rftile.safe { border-left-color: var(--ok); } .rftile.safe .n { color: var(--ok); }
 @media (max-width: 900px) { .rftiles { grid-template-columns: repeat(2, 1fr); } }
 .rfchk { align-self: end; padding-bottom: 7px; }
-.rfperson { margin-top: 16px; }
+.rfperson { margin-top: 26px; }
 .rfhead { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
-.rfperson .tablewrap { max-height: none; margin-top: 6px; }
+.rfperson .tablewrap { max-height: none; margin-top: 10px; }
 .rfperson table { table-layout: fixed; }
 .rfperson th { cursor: default; position: static; }
 .rfperson td { word-break: break-word; }
@@ -231,7 +321,7 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
 </style>
 </head>
 <body>
-<div class="top">
+<div class="top" id="top">
 <header>
   <div class="brand">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" rx="2"/><rect x="12.5" y="12.5" width="9" height="9" rx="2"/><path d="M14.5 5H17a3 3 0 0 1 3 3v1.5M17.6 7.6 20 10l2.4-2.4M9.5 19H7a3 3 0 0 1-3-3v-1.5M6.4 16.4 4 14l-2.4 2.4"/></svg>
@@ -242,9 +332,12 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
   <span class="sp"></span>
   <button id="btnStop" class="danger" title="Stop the local server">Stop Server</button>
 </header>
+<div id="stoppedBar" class="notice warn" role="alert" hidden><strong>HQR Metadata Mover stopped because it wasn't used for a while.</strong>
+  You can still read what's here. To carry on, close this window and open the app again from its shortcut. The components you picked are saved.</div>
 <div class="ctx" id="sum1"></div>
 <nav class="tabs" id="tabs" role="tablist" aria-label="Steps">
-  <button type="button" role="tab" title="Connect Salesforce Orgs" data-tab="orgs" aria-selected="true"><span class="num">1</span> <span class="lf">Connect Salesforce Orgs</span><span class="ls">Orgs</span></button>
+  <button type="button" role="tab" id="tabStart" title="Start" data-tab="start" aria-selected="false"></button>
+  <button type="button" role="tab" title="Connect Salesforce Orgs" data-tab="orgs" aria-selected="false"><span class="num">1</span> <span class="lf">Connect Salesforce Orgs</span><span class="ls">Orgs</span></button>
   <button type="button" role="tab" title="Find Metadata Changes" data-tab="find" aria-selected="false"><span class="num">2</span> <span class="lf">Find Metadata Changes</span><span class="ls">Find</span></button>
   <button type="button" role="tab" title="Choose Components" data-tab="results" aria-selected="false"><span class="num">3</span> <span class="lf">Choose Components</span><span class="ls">Choose</span> <span class="badge tabn" id="tabnResults"></span></button>
   <button type="button" role="tab" title="Build Package" data-tab="package" aria-selected="false"><span class="num">4</span> <span class="lf">Build Package</span><span class="ls">Package</span> <span class="badge tabn" id="tabnPackage"></span></button>
@@ -280,36 +373,127 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
   </div>
 </dialog>
 
+<div class="shell" id="shell">
 <main>
   <div id="staleBanner" class="notice bad" hidden>
     <strong>HQR Metadata Mover was updated.</strong> Restart it to finish: click Stop Server, then open it again from its shortcut. Until then, newer buttons won't work.
   </div>
   <div id="sfMissing" class="notice warn" hidden>
-    The Salesforce CLI (<code>sf</code>) wasn't found. Install it from
-    <a href="https://developer.salesforce.com/tools/salesforcecli" target="_blank" rel="noopener">developer.salesforce.com/tools/salesforcecli</a>,
-    then click Stop Server and open HQR Metadata Mover again.
+    The Salesforce CLI (<code>sf</code>) wasn't found. <a href="https://developer.salesforce.com/tools/salesforcecli" target="_blank" rel="noopener">Get it from Salesforce</a>, install it, then
+    <button type="button" class="link" data-sfcheck>Check Again</button>
   </div>
+  <div id="dirMissing" class="notice warn" hidden></div>
+  <div id="dirStray" class="notice warn" hidden></div>
+
+  <!-- Start: what the app is and whether it's ready. Hidden when the tab is set to be just Settings. -->
+  <section class="card" id="startHero" data-panel="start">
+    <h2 class="hero">Move Salesforce changes from one org to another</h2>
+    <p class="herotext">HQR Metadata Mover finds what you changed in one org, packages it, and deploys it to another, with a way to undo it.
+      It's free and runs on this computer, using the Salesforce CLI and your own Salesforce logins.</p>
+    <div class="checks">
+      <div class="checkbox">
+        <div class="checkhead"><strong>Salesforce CLI</strong> <span id="startSfBadge" class="badge">Checking…</span></div>
+        <div id="startSf" class="muted"></div>
+      </div>
+      <div class="checkbox">
+        <div class="checkhead"><strong>Connected Orgs</strong> <span id="startOrgBadge" class="badge">Checking…</span></div>
+        <div id="startOrgs" class="muted"></div>
+      </div>
+    </div>
+    <div class="row actions"><button id="btnStartGo" class="primary" hidden></button></div>
+  </section>
+
+  <section class="card" id="settingsCard" data-panel="start">
+    <h2>Settings</h2>
+    <div class="setrow">
+      <div><b id="lblStart">Show the Start page when the app opens</b><div class="muted small">Off: this tab becomes Settings, moves to the end, and the app opens on Connect Salesforce Orgs.</div></div>
+      <input type="checkbox" class="switch" role="switch" id="setStart" aria-labelledby="lblStart">
+    </div>
+    <div class="setrow">
+      <div><b id="lblTheme">Appearance</b></div>
+      <div class="seg" role="radiogroup" aria-labelledby="lblTheme">
+        <label><input type="radio" name="setTheme" value="system"><span>Match Windows</span></label><label><input type="radio" name="setTheme" value="light"><span>Light</span></label><label><input type="radio" name="setTheme" value="dark"><span>Dark</span></label>
+      </div>
+    </div>
+    <div class="setrow">
+      <div><b id="lblTabs">Tabs</b></div>
+      <div class="seg" role="radiogroup" aria-labelledby="lblTabs">
+        <label><input type="radio" name="setTabs" value="top"><span>On Top</span></label><label><input type="radio" name="setTabs" value="left"><span>On the Left</span></label>
+      </div>
+    </div>
+    <div class="setrow">
+      <div><b id="lblAuto">Go to the next tab automatically</b><div class="muted small">After a scan or a build finishes. Off: stay put until you click Continue.</div></div>
+      <input type="checkbox" class="switch" role="switch" id="setAuto" aria-labelledby="lblAuto">
+    </div>
+    <div class="setrow">
+      <div><b id="lblIdle">Stop the server when it hasn't been used for</b><div class="muted small">The Stop Server button counts down first. Never stops during a scan, build or deploy.</div></div>
+      <select id="setIdle" aria-labelledby="lblIdle"><option value="1">1 hour</option><option value="2">2 hours</option><option value="4">4 hours</option><option value="8">8 hours</option><option value="0">Never</option></select>
+    </div>
+    <div class="setrow">
+      <div><b>Saved packages folder</b><div class="muted small path" id="ddCurrent">…</div></div>
+      <div class="row"><button type="button" class="small" id="btnOpenData">Open Folder</button><button type="button" class="small" id="btnDdChange" aria-expanded="false" aria-controls="ddForm">Change…</button></div>
+    </div>
+    <div id="ddForm" class="sideform" hidden>
+      <label class="f">New Folder
+        <span class="row pathrow"><input type="text" id="ddPath" placeholder="e.g. D:\Salesforce" spellcheck="false"><button type="button" id="btnDdPick">Browse…</button></span></label>
+      <label class="chk"><input type="radio" name="ddMode" value="move" checked> Move my packages, rollback points and templates there</label>
+      <label class="chk"><input type="radio" name="ddMode" value="use"> Leave them where they are, and start with whatever is in the new folder</label>
+      <div class="row"><button type="button" class="primary" id="btnDdGo">Change Folder</button><button type="button" id="btnDdCancel">Cancel</button><span id="ddStatus" class="small muted"></span></div>
+    </div>
+  </section>
+
+  <section class="card" id="helpCard" data-panel="start">
+    <h2>Good to Know</h2>
+    <div class="faq">
+      <details id="helpStatus"><summary>What each Target Status means</summary><div>
+        <p><span class="badge new">Not in Target</span> The target doesn't have this component.</p>
+        <p><span class="badge upd">Source Newer</span> Both orgs have it, and the source's copy changed last.</p>
+        <p><span class="badge same">In Sync</span> Both copies changed within the same minute, which almost always means one deploy reached both.</p>
+        <p><span class="badge warn">Target Newer</span> Someone changed it in the target after you. Deploying overwrites that change.</p>
+        <p>The status compares last-modified dates, not contents. A few types don't keep a reliable date: untick Changed Since if something seems missing.</p>
+      </div></details>
+      <details id="helpDeploy"><summary>Deploying and rolling back</summary><div>
+        <p>Validate checks a deploy without changing anything. A validation that ran tests can be finished with Quick Deploy for 10 days. Always validate against production before you deploy there.</p>
+        <p>With Back Up Target First ticked, each deploy saves the target's current versions, and Roll Back puts them back. It restores metadata, not data: removing a field or object the deploy added also removes its data.</p>
+        <p>A failed deploy changes nothing in the target.</p>
+      </div></details>
+      <details id="helpSites"><summary>Experience Cloud sites</summary><div>
+        <p>After a scan, each site gets a button under Choose Components that adds all of its parts: Network, CustomSite, branding, menus, bundle and the generated static resource it needs. Add the site's flows and profiles yourself.</p>
+        <p>LWR sites use DigitalExperienceBundle and Aura sites use ExperienceBundle. The button adds the right one.</p>
+        <p>Aura sites need Setup › Digital Experiences › Settings › Enable ExperienceBundle Metadata API turned on in both orgs.</p>
+      </div></details>
+      <details id="helpRefresh"><summary>What the Sandbox Refresh Report can't see</summary><div>
+        <p>It compares metadata only, for the types ticked under Find Metadata Changes. A refresh also replaces records and test data, users, scheduled jobs, and sandbox-only setup such as email deliverability, Named Credential endpoints and integration logins.</p>
+        <p>Last Changed By is whoever last saved or deployed the component in the sandbox, who may not be its author. A few types don't record a reliable last-modified date.</p>
+      </div></details>
+      <details id="helpPrivacy"><summary>Privacy and your files</summary><div>
+        <p>Everything stays on this computer. The app only talks to the Salesforce orgs you connect, through your own Salesforce CLI logins. No accounts, tracking or data collection.</p>
+        <p>Packages, rollback points, templates and the server log are in your <button type="button" class="link" data-opendata>saved packages folder</button>. They hold copies of your orgs' metadata, so keep them as private as the orgs.</p>
+        <p>When you close the window, the server stops by itself after 10 minutes. Deployments already started keep going in Salesforce.</p>
+      </div></details>
+    </div>
+  </section>
 
   <!-- 1. Orgs -->
-  <section class="card on" id="step1" data-panel="orgs">
-    <div class="stepbody">
+  <section class="card" id="step1" data-panel="orgs">
+    <div class="lead"><b>Pick where your changes are and where they're going.</b></div>
     <div class="step1">
     <div class="orgs">
       <div class="orgbox">
         <strong>Source <span class="muted small">(where you made changes)</span></strong>
-        <select id="srcOrg"></select>
+        <select id="srcOrg" aria-label="Source"></select>
         <div id="srcMeta" class="orgmeta"></div>
       </div>
-      <button id="btnSwap" title="Swap source and target" style="align-self:center">⇄</button>
+      <button id="btnSwap" title="Swap source and target" aria-label="Swap source and target">⇄</button>
       <div class="orgbox">
         <strong>Target <span class="muted small">(where they go)</span></strong>
-        <select id="tgtOrg"></select>
+        <select id="tgtOrg" aria-label="Target"></select>
         <div id="tgtMeta" class="orgmeta"></div>
       </div>
     </div>
     <aside class="orgside">
       <div id="connBox">
-        <div class="connhead" id="connHead">Connected Orgs (<span id="connCount">0</span>)<span class="chev">▾</span></div>
+        <button type="button" class="connhead" id="connHead" aria-expanded="true"><span>Connected Orgs (<span id="connCount">0</span>)</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5l7 7 7-7z"/></svg></button>
         <div class="connbody">
           <div id="connList" class="connlist"></div>
           <button id="btnRefreshOrgs" class="small">Refresh Org List</button>
@@ -336,51 +520,43 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
       </div>
     </aside>
     </div>
-    <div class="row" style="margin-top:12px"><button class="primary" data-goto="find">Continue to Find Metadata Changes →</button>
-      <button id="btnGoRefresh" disabled>Skip to Sandbox Refresh Report →</button>
-      <span id="goRefreshHint" class="small muted"></span></div>
-    </div>
+    <div class="row actions"><button class="primary" data-goto="find">Continue to Find Metadata Changes →</button>
+      <button id="btnGoRefresh" disabled>Skip to Sandbox Refresh →</button></div>
   </section>
 
   <!-- 2. Find changes -->
   <section class="card" id="step2" data-panel="find">
-    <div class="stepbody">
-    <div class="lead"><b>Select Metadata or Template</b></div>
-    <div class="row" style="margin-bottom:10px">
+    <div class="lead"><b>Pick a template, or tick what to look for.</b></div>
+    <div class="row tplrow">
       <label class="f">Template
         <select id="tplSelect" title="Saved metadata types, filters and (optionally) components"></select></label>
-      <button id="btnTplApply" style="align-self:end">Apply</button>
-      <button id="btnTplSave" style="align-self:end">Save as New…</button>
-      <button id="btnTplUpdate" style="align-self:end">Update</button>
-      <button id="btnTplDelete" class="danger" style="align-self:end">Delete</button>
-      <span id="tplInfo" class="small muted" style="align-self:end"></span>
+      <button id="btnTplApply">Apply</button>
+      <button id="btnTplSave">Save as New…</button>
+      <button id="btnTplUpdate">Update</button>
+      <button id="btnTplDelete" class="danger">Delete</button>
+      <span id="tplInfo" class="small muted"></span>
     </div>
-    <details class="types" id="typesDetails" open>
+    <details class="types gap" id="typesDetails" open>
       <summary>Metadata Types to Scan (<span id="typeCount">0</span> selected)</summary>
       <div class="typegrid" id="typeGrid"></div>
-      <div class="row" style="margin-top:16px">
-        <label class="f" style="flex:1">Extra Types (comma-separated API names)
-          <input type="text" id="extraTypes" placeholder="e.g. Territory2Model, PlatformEventChannel"></label>
-      </div>
     </details>
-    <div class="row" style="margin-top:16px">
+    <div class="row actions">
       <button id="btnScan" class="primary">Scan Orgs</button>
+      <button id="btnToResults" data-goto="results" disabled title="Scan first">Continue to Choose Components →</button>
       <span id="scanStatus" class="small muted"></span>
-    </div>
     </div>
   </section>
 
   <!-- 3. Scan results -->
   <section class="card" id="stepResults" data-panel="results">
     <div class="stepsum" id="sum2"></div>
-    <div class="stepbody">
-    <div id="scanEmpty" class="muted small">No scan yet. Pick what to look for under <button class="link" data-goto="find">Find Metadata Changes</button>, then click Scan Orgs.</div>
-    <div id="scanWarnings" class="notice warn" style="margin-top:10px" hidden></div>
+    <div id="scanEmpty" class="muted">No scan yet. Pick what to look for under <button class="link" data-goto="find">Find Metadata Changes</button>, then click Scan Orgs.</div>
+    <div id="scanWarnings" class="notice warn" hidden></div>
 
     <div id="scanResults" hidden>
       <!-- Above the filters on purpose: the site buttons use the whole scan, whatever the filters show. -->
-      <div id="siteBox" class="row" style="margin-top:14px" hidden>
-        <span class="small"><b>Experience Sites Found in Scan</b> <span class="muted">Click one to add all of that site's parts: Network, CustomSite, bundle, menus and more.</span></span>
+      <div id="siteBox" class="row gap" hidden>
+        <span class="small"><b>Experience Sites Found</b> <span class="muted">Click one to add all of its parts.</span></span>
         <div id="siteChips" class="chips"></div>
         <div id="siteNote" class="notice small" style="flex-basis:100%" hidden></div>
       </div>
@@ -389,7 +565,7 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
         <div class="row">
           <div class="f">
             <label class="chk" title="Untick to show everything, whatever its date"><input type="checkbox" id="onlyChanged" checked> Changed Since</label>
-            <input type="datetime-local" id="since">
+            <input type="datetime-local" id="since" aria-label="Changed since">
           </div>
           <label class="f">Modified By <select id="byFilter"></select></label>
           <label class="f">Target Status
@@ -414,50 +590,51 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
           <tbody id="rows"></tbody>
         </table>
       </div>
-      <div id="rowInfo" class="small muted" style="margin-top:6px"></div>
+      <div class="small muted" style="margin-top:10px"><span id="rowInfo"></span> · <button class="link small" data-help="helpStatus">What each Target Status means</button></div>
     </div>
-    <div class="row" style="margin-top:12px"><button class="primary" data-goto="package">Continue to Build Package →</button>
-      <span class="small muted">You can also add components by hand there.</span></div>
-    </div>
+    <div class="row actions"><button class="primary" data-goto="package">Continue to Build Package →</button></div>
   </section>
 
-  <!-- 3. Package -->
+  <!-- 4. Package -->
   <section class="card" id="step3" data-panel="package">
-    <div class="stepbody">
     <div id="selHead" class="row lead" style="justify-content:space-between">
       <span><b>Package Components</b> &nbsp;<span id="selCount">0 components</span></span>
       <button id="btnClearSel" class="danger small" hidden>Clear All</button>
     </div>
-    <div id="selEmpty" class="muted small">Tick components under Choose Components, or add them by hand below.</div>
+    <div id="selEmpty" class="muted">Nothing here yet. Tick components under <button class="link" data-goto="results">Choose Components</button>.</div>
     <div id="selBox" class="selbox" hidden></div>
-    <div class="row" style="margin-top:16px">
-      <label class="f" style="flex:1"><span>Add by Hand (one per line, as <code>Type: Name</code>)</span>
-        <textarea id="manualAdd" rows="2" placeholder="CustomField: Account.Region__c&#10;ExperienceBundle: Customer_Portal1"></textarea></label>
-    </div>
-    <div class="row">
-      <button id="btnManualAdd">Add</button>
-    </div>
-    <div class="row" style="margin-top:14px">
-      <label class="f">Package Name <input type="text" id="pkgName" size="28" placeholder="e.g. Portal-Phase2"></label>
+    <details class="fold gap" id="manualBox"><summary>Add by Hand</summary>
+      <label class="f">One per line, as Type: Name
+        <textarea id="manualAdd" rows="3" placeholder="CustomField: Account.Region__c&#10;ExperienceBundle: Customer_Portal1"></textarea></label>
+      <button id="btnManualAdd" style="margin-top:10px">Add</button>
+    </details>
+    <div class="row fhrow">
+      <label class="f"><span class="fh">Name the Package</span> <input type="text" id="pkgName" size="28" placeholder="e.g. Portal-Phase2"></label>
       <label class="f" style="flex:1">Note (Optional) <input type="text" id="pkgNote" placeholder="e.g. Phase 2 portal changes"></label>
     </div>
-    <div class="row">
+    <details class="fold gap"><summary>Preview package.xml</summary><pre id="xmlPreview"></pre>
+      <button id="btnDownloadXml" style="margin-top:10px">Download package.xml</button></details>
+    <div class="row actions">
       <button id="btnBuild" class="primary">Build Package from Source</button>
-      <button id="btnDownloadXml">Download package.xml</button>
+      <button id="btnToDeploy" data-goto="deploy" disabled>Continue to Validate &amp; Deploy →</button>
       <span id="buildStatus" class="small muted"></span>
     </div>
-    <details style="margin-top:10px"><summary class="small muted" style="cursor:pointer">Preview package.xml</summary><pre id="xmlPreview"></pre></details>
-    <div id="buildResult" style="margin-top:10px"></div>
-    </div>
+    <div id="buildResult" class="gap"></div>
   </section>
 
-  <!-- 4. Validate & deploy -->
+  <!-- 5. Validate & deploy -->
   <section class="card" id="step4" data-panel="deploy">
-    <div class="stepsum" id="sum4"></div>
-    <div class="stepbody">
-    <div id="pkgCurrent" class="notice info">No package yet. Build one under Build Package, or pick one from Package History under History.</div>
-    <div class="row" style="margin-top:12px">
-      <label class="f">Test Level
+    <div class="lead"><b>Validate first, then deploy.</b> Validating changes nothing.</div>
+    <div class="facts">
+      <span class="k" id="lblPkg">Package</span>
+      <span class="row"><select id="pkgSelect" aria-labelledby="lblPkg"></select> <button type="button" class="link small" id="btnPkgOpen">Open Folder</button></span>
+      <span class="k">From</span><span id="pkgFrom">—</span>
+      <span class="k">Deploying to</span><span id="pkgTo">—</span>
+      <span class="k">Results so far</span><span id="pkgResults">—</span>
+    </div>
+    <details class="fold gap" id="pkgCompsBox" hidden><summary>Components in this package (<span id="pkgCompCount">0</span>)</summary><div id="pkgComps" class="selbox"></div></details>
+    <div class="row fhrow">
+      <label class="f"><span class="fh">Set Test Level</span>
         <select id="testLevel">
           <option value="NoTestRun">No tests (sandbox, or prod without Apex)</option>
           <option value="RunSpecifiedTests">Run specified tests</option>
@@ -469,30 +646,27 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
         <input type="text" id="tests" placeholder="MyClassTest, OtherTest"></label>
       <button id="btnChooseTests" class="link" hidden style="align-self:end">Choose Tests…</button>
     </div>
-    <div class="row" style="margin-top:12px">
+    <label class="chk gap" title="Saves the target's current versions of these components first, so you can undo the deploy"><input type="checkbox" id="backupFirst" checked> Back up target first (enables rollback)</label>
+    <div class="row actions">
       <button id="btnValidate" class="primary">Validate</button>
       <button id="btnQuick" title="Deploy the last successful validation without re-running tests">Quick Deploy</button>
       <button id="btnDeploy">Deploy</button>
       <button id="btnCancel" class="danger" hidden>Cancel</button>
-      <label class="small" title="Saves the target's current versions of these components first, so you can undo the deploy"><input type="checkbox" id="backupFirst" checked> Back up target first (enables rollback)</label>
       <span id="deployHint" class="small muted"></span>
     </div>
-    <div id="jobBox" hidden style="margin-top:14px"></div>
-    </div>
+    <div id="jobBox" class="gap" hidden></div>
   </section>
 
   <!-- Sandbox refresh report: its own job. Uses the Source and Target from Connect Salesforce Orgs. -->
   <section class="card" id="stepRefresh" data-panel="refresh">
-    <div class="stepbody">
-    <div class="lead"><b>Refresh Report:</b> A refresh replaces everything in a sandbox with a copy of the org it was made from. This report lists what was changed
-      in the sandbox since its last refresh and isn't in that org yet, so you can tell the right people and save a copy first.</div>
-    <div id="rfOrgs" class="notice info" style="margin-top:10px"></div>
-    <div class="row" style="margin-top:12px">
+    <div class="lead"><b>See what a refresh would remove.</b> Lists what changed in the sandbox and isn't in the other org yet, so it can be saved first.</div>
+    <div id="rfOrgs"></div>
+    <div class="row gap">
       <label class="f">Sandbox Last Refreshed <input type="datetime-local" id="rfSince"></label>
       <button id="btnRfLookup" style="align-self:end" title="Reads the date from the org the sandbox was copied from">Look It Up</button>
-      <span id="rfLookupInfo" class="small muted" style="align-self:end;padding-bottom:7px"></span>
     </div>
-    <div class="row" style="margin-top:12px">
+    <div id="rfLookupInfo" class="small muted" style="margin-top:8px"></div>
+    <div class="row actions">
       <button id="btnRfRun" class="primary">Run Report</button>
       <button id="btnRfRescan" hidden title="Scan both orgs again, then run the report">Rescan</button>
       <span id="rfStatus" class="small muted"></span>
@@ -510,50 +684,39 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
           <label class="f" style="flex:1;min-width:160px;max-width:340px">Search <input type="search" id="rfSearch" placeholder="type or name"></label>
         </div>
       </fieldset>
-      <div class="row" style="margin-top:12px">
+      <div class="row gap">
         <button id="btnRfBackup" class="primary" title="Retrieves the At Risk components from the sandbox into a package on this computer">Back Up At-Risk Components…</button>
         <button id="btnRfCopy" title="Copies what's shown, grouped by person, to paste into a message">Copy as Text</button>
         <button id="btnRfCsv" title="Saves what's shown as a spreadsheet file">Download CSV</button>
         <span id="rfActionInfo" class="small muted"></span>
       </div>
-      <div id="rfBackupResult" style="margin-top:10px"></div>
+      <div id="rfBackupResult" style="margin-top:12px"></div>
       <div id="rfPeople"></div>
-      <div id="rfInfo" class="small muted" style="margin-top:8px"></div>
-      <div class="notice warn small" style="margin-top:12px"><strong>What this report can't see.</strong> It compares metadata only, for the types ticked under
-        Metadata Types to Scan under Find Metadata Changes. A refresh also replaces records and test data, users, scheduled jobs, and sandbox-only setup such as
-        email deliverability, Named Credential endpoints and integration logins. "Last Changed By" is whoever last saved or deployed the component
-        in the sandbox, who may not be its author. A few metadata types don't record a reliable last-modified date.</div>
-    </div>
+      <div class="small muted" style="margin-top:14px"><span id="rfInfo"></span><br>Metadata only: a refresh also replaces data, users and other setup. <button class="link small" data-help="helpRefresh">What this report can't see</button></div>
     </div>
   </section>
 
   <!-- History -->
   <section class="card" id="stepHist" data-panel="history">
     <h2>Package History <span class="stepsum" id="sumHist"></span></h2>
-    <div class="stepbody">
-    <div class="row small" style="margin-bottom:10px">
+    <div class="row small" style="margin-bottom:18px">
       <button id="btnRefreshHist" class="small">Refresh</button>
       <button id="btnArchiveFailed" class="small" title="Archive packages whose deploys all failed">Archive Failed</button>
       <label><input type="checkbox" id="showArchived"> Show Archived (<span id="archCount">0</span>)</label>
     </div>
     <div id="hist" class="hist"><span class="muted small">Loading…</span></div>
-    </div>
   </section>
 
   <section class="card" id="stepLog" data-panel="history">
     <h2>Activity Log</h2>
-    <div class="stepbody"><div id="log" class="muted"></div></div>
+    <div id="log" class="muted"></div>
   </section>
 
   <footer class="card credit">
     <div class="who">
-      <b>HQR Metadata Mover</b> <span id="verLabel"></span> is free to use and share.<br>
-      Created by House of Quintanilla-Reese LLC ·
+      <b>HQR Metadata Mover</b> <span id="verLabel"></span> is free to use and share. Created by House of Quintanilla-Reese LLC ·
       <a href="https://quintanillareese.com" target="_blank" rel="noopener">quintanillareese.com</a>
-      <div class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
-        <span>Private by design: everything stays on this PC. It only talks to the Salesforce orgs you connect, through your own Salesforce CLI logins. No accounts, tracking or data collection.
-        Your packages are saved in <a href="#" id="openData" title="Open this folder">Documents\HQR Metadata Mover</a>.</span></div>
-      <div class="fine">Not affiliated with or endorsed by Salesforce, Inc. Provided as is, without warranty: validate before you deploy to production.</div>
+      <div class="fine">Everything stays on this computer. Not affiliated with or endorsed by Salesforce, Inc. Provided as is, without warranty: validate before you deploy to production.</div>
     </div>
     <div class="menuwrap">
       <button class="btn-share" id="btnShare" aria-haspopup="menu">
@@ -570,6 +733,7 @@ button.verbtn.due::before, button.sfbtn.due::before { content: ''; display: inli
     </div>
   </footer>
 </main>
+</div>
 
 <script>
 const TOKEN = '{{TOKEN}}';
@@ -638,7 +802,7 @@ const SITE_SCAN_TYPES = [...EXP_TYPES].filter(t => t !== 'SiteDotCom');
 
 const S = {
   orgs: [], info: {}, items: [], targetIndex: null, scanVersion: null, scannedSource: '', scannedTarget: '',
-  scannedTypes: '', scanTime: 0, targetUnlisted: new Set(), tab: 'orgs',
+  scannedTypes: '', scanTime: 0, targetUnlisted: new Set(), tab: 'start', sf: null, orgsLoaded: false, dataDir: '', histOpen: new Map(),
   selected: new Map(), sort: { key: 'lastModifiedDate', dir: -1 },
   pkg: null, validation: null, job: null, pollTimer: null, packages: [],
 };
@@ -661,7 +825,13 @@ function log(msg, level = '') {
   if (level === 'error') console.error(msg);
 }
 
+// Anything the app is doing counts as use, so it never stops for being idle in the middle of something.
 async function api(path, body, as = 'json') {
+  if (path === '/api/ping') return callApi(path, body, as);
+  IDLE.calls++; markUse();
+  try { return await callApi(path, body, as); } finally { IDLE.calls--; markUse(); }
+}
+async function callApi(path, body, as) {
   // Demo mode answers every call itself. When a server started with -Demo serves the page, the keep-alive ping and
   // Stop Server still reach it, so it stops once no demo window is open, like the real app.
   if (DEMO && !(SERVED && (path === '/api/ping' || path === '/api/shutdown'))) return demoApi(path, body, as);
@@ -754,7 +924,7 @@ const demoDays = d => new Date(Date.now() - d * 864e5 - 3.7e6 * (d % 5 + 1)).toI
 const demoSleep = ms => new Promise(r => setTimeout(r, ms));
 const demoSf = result => ({ ok: true, raw: JSON.stringify({ status: 0, result }) });
 const demoXml = text => `<?xml version="1.0" encoding="UTF-8"?>\n<Package xmlns="http://soap.sforce.com/2006/04/metadata">${text}</Package>`;
-const D = { jobs: {}, n: 0, templates: [{ name: 'Experience site release', types: TYPE_GROUPS['Experience Cloud'].filter(t => t !== 'SiteDotCom' && t !== 'StaticResource'), extraTypes: '', sinceDays: 30, filters: {}, components: [] }] };
+const D = { jobs: {}, n: 0, dataDir: 'C:\\Users\\you\\Documents\\HQR Metadata Mover', templates: [{ name: 'Experience site release', types: TYPE_GROUPS['Experience Cloud'].filter(t => t !== 'SiteDotCom' && t !== 'StaticResource'), extraTypes: '', sinceDays: 30, filters: {}, components: [] }] };
 D.packages = [
   { name: 'Referral-Phase1', created: 12, note: 'Referral object, intake flow and permission set', target: 'bw-uat',
     comps: [['CustomObject', 'Referral__c'], ['Flow', 'Referral_Intake'], ['PermissionSet', 'Referral_Manager'], ['Layout', 'Referral__c-Referral Layout']],
@@ -801,7 +971,17 @@ async function demoApi(path, b = {}, as) {
   switch (path) {
     case '/api/health':
       if (!store.get('source', '')) { store.set('source', DEMO_ORGS[0].username); store.set('target', DEMO_ORGS[1].username); }
-      return { sf: true, sfVersion: '@salesforce/cli/2.156.8 win32-x64 node-v24.22.1', dataDir: 'C:\\Users\\you\\Documents\\HQR Metadata Mover', version: '1.1.0' };
+      return { sf: true, sfVersion: '@salesforce/cli/2.156.8 win32-x64 node-v24.22.1', dataDir: D.dataDir, version: '1.1.0', pickFolder: true };
+    case '/api/pickfolder': return { path: 'D:\\Salesforce' };
+    case '/api/datadir': {
+      const dir = String(b.path || '').trim();
+      if (!/^[a-z]:\\/i.test(dir)) throw new Error('Enter the full path of a folder, such as D:\\Salesforce.');
+      if (b.check) return { dir, current: D.dataDir, packages: D.packages.length, there: 0, taken: false };
+      await demoSleep(900);
+      if (!b.move) D.packages = [];
+      D.dataDir = dir;
+      return { ok: true, dir, leftovers: false };
+    }
     case '/api/orgs':
       return demoSf({ nonScratchOrgs: DEMO_ORGS.map(o => ({ alias: o.alias, username: o.username, instanceUrl: o.instanceUrl, connectedStatus: 'Connected' })) });
     case '/api/orginfo': {
@@ -990,22 +1170,242 @@ function openUpdatePage() {
   (UPD.store ? api('/api/openstore', {}) : api('/api/openurl', { url: web })).catch(() => window.open(web, '_blank', 'noopener'));
 }
 
+/* ---------------- Settings ---------------- */
+
+const SETTINGS = { startPage: true, theme: 'system', tabsPos: 'top', autoNext: false, idleHours: 2 };
+const setting = k => store.get(k, SETTINGS[k]);
+const TAB_ICONS = {
+  start: '<path d="M4 11l8-7 8 7"/><path d="M6.5 9.5V20h11V9.5"/>',
+  settings: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
+};
+
+// One tab does both jobs: Start (first, with the welcome) or just Settings (last).
+function applyStartPage() {
+  const on = setting('startPage'), b = $('tabStart'), name = on ? 'Start' : 'Settings';
+  b.title = name;
+  b.innerHTML = `<span class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICONS[on ? 'start' : 'settings']}</svg></span> <span class="lf">${name}</span><span class="ls">${name}</span>`;
+  if (on) $('tabs').prepend(b); else $('tabs').append(b);
+  $('startHero').hidden = !on;
+  markFirstCard(); updateSummaries();
+}
+function applyTabsPos() {
+  const left = setting('tabsPos') === 'left';
+  document.documentElement.dataset.tabs = left ? 'left' : 'top';
+  if (left) $('shell').prepend($('tabs')); else $('top').append($('tabs'));
+  $('tabs').setAttribute('aria-orientation', left ? 'vertical' : 'horizontal');
+}
+function wireSettings() {
+  $('setStart').checked = setting('startPage'); $('setAuto').checked = setting('autoNext');
+  $('setIdle').value = String(setting('idleHours'));
+  $('setStart').onchange = () => { store.set('startPage', $('setStart').checked); applyStartPage(); showBanners(); };
+  $('setAuto').onchange = () => store.set('autoNext', $('setAuto').checked);
+  $('setIdle').onchange = () => { store.set('idleHours', Number($('setIdle').value)); markUse(); };
+  for (const [name, k, apply] of [['setTheme', 'theme', () => applyTheme(setting('theme'))], ['setTabs', 'tabsPos', applyTabsPos]]) {
+    document.querySelectorAll(`input[name=${name}]`).forEach(r => {
+      r.checked = r.value === setting(k);
+      r.onchange = () => { store.set(k, r.value); apply(); };
+    });
+  }
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(setting('theme')));
+  if (/Mac/.test(navigator.platform)) document.querySelector('input[name=setTheme][value=system] + span').textContent = 'Match Mac';
+  new ResizeObserver(() => document.documentElement.style.setProperty('--topH', $('top').offsetHeight + 'px')).observe($('top'));
+
+  const form = on => { $('ddForm').hidden = !on; $('btnDdChange').setAttribute('aria-expanded', on); $('ddStatus').textContent = ''; if (on) $('ddPath').focus(); };
+  $('btnDdChange').onclick = () => form($('ddForm').hidden);
+  $('btnDdCancel').onclick = () => form(false);
+  $('btnDdPick').onclick = async () => {
+    $('btnDdPick').disabled = true;
+    try { const r = await api('/api/pickfolder', {}); if (r.path) $('ddPath').value = r.path; }
+    catch (e) { $('ddStatus').textContent = e.message; }
+    finally { $('btnDdPick').disabled = false; }
+  };
+  $('btnDdGo').onclick = async () => { $('btnDdGo').disabled = true; try { if (await changeDataDir()) form(false); } finally { $('btnDdGo').disabled = false; } };
+  const openData = () => api('/api/open', {}).catch(e => uiAlert(e.message));
+  $('btnOpenData').onclick = openData;
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-opendata]')) openData();
+    if (e.target.closest('[data-sfcheck]')) checkSf(e.target);
+    if (e.target.closest('[data-strayopen]')) api('/api/open', { stray: true }).catch(err => uiAlert(err.message));
+    if (e.target.closest('[data-straydone]')) api('/api/datadir', { strayDone: true }).then(loadHealth).catch(err => uiAlert(err.message));
+    if (e.target.closest('[data-pickdir]')) { showTab('start'); form(true); $('ddForm').scrollIntoView({ block: 'center' }); }
+    const h = e.target.closest('[data-help]');
+    if (h) { showTab('start'); const d = $(h.dataset.help); d.open = true; d.scrollIntoView({ block: 'center' }); d.querySelector('summary').focus({ preventScroll: true }); }
+  });
+}
+
+// A scan, build, backup, deploy or login that the folder must not be moved out from under.
+const appBusy = () => (S.job && !S.job.finished) || $('btnScan').disabled || $('btnBuild').disabled || $('btnLogin').disabled || RF.busy;
+
+// Points the app at another folder, moving what's in the old one if asked. Resolves to true when it was changed.
+async function changeDataDir() {
+  const title = 'Saved Packages Folder', path = $('ddPath').value.trim();
+  const move = document.querySelector('input[name=ddMode]:checked').value === 'move';
+  const say = html => { $('ddStatus').innerHTML = html; };
+  if (!path) { say('Pick or type a folder first.'); return false; }
+  if (appBusy()) { say('Wait for what\'s running to finish first.'); return false; }
+  const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  try {
+    const c = await api('/api/datadir', { path, check: true });
+    if (c.same) {
+      if (!await uiConfirm(`Keep saving packages in ${c.dir} from now on?\n\nThe app stops looking for ${S.missingDir}. Anything in it stays there.`, { title, ok: 'Keep This Folder' })) return false;
+      await api('/api/datadir', { path });
+      $('ddPath').value = '';
+      await loadHealth();
+      return true;
+    }
+    if (move && c.taken) {
+      await uiAlert(`${c.dir} already has ${c.there ? n(c.there, 'package') : 'templates'} from HQR Metadata Mover in it, so yours can't be moved there.\n\nPick a different folder, or choose "Leave them where they are" to switch to what's in that one.`, { title });
+      return false;
+    }
+    const ask = move
+      ? `Move ${n(c.packages, 'package')}, with rollback points and templates?\n\nFrom: ${c.current}\nTo: ${c.dir}\n\nThe old copies are removed once everything has arrived.`
+      : `Switch to ${c.dir}?\n\n${c.there ? `It already has ${n(c.there, 'package')}.` : 'It starts out empty.'} Your ${n(c.packages, 'package')} and templates stay in ${c.current} and won't show in History unless you switch back.`;
+    if (!await uiConfirm(ask, { title, ok: move ? 'Move and Switch' : 'Switch Folder' })) return false;
+    if (appBusy()) { say('Wait for what\'s running to finish first.'); return false; }
+    say(`<span class="spin"></span> ${move ? 'Moving your packages. This can take a while…' : 'Switching…'}`);
+    const r = await api('/api/datadir', { path, move });
+    log(`Packages are now saved in ${r.dir}.`);
+    $('ddPath').value = '';
+    await reloadFolder();
+    if (r.leftovers) await uiAlert(`Everything was copied to ${r.dir} and is in use from there. Some old files in ${c.current} were open in another program and couldn't be removed. You can delete that folder yourself.`, { title });
+    return true;
+  } catch (e) { say(esc(e.message)); log('Changing the folder failed: ' + e.message, 'error'); await reloadFolder(); return false; }
+}
+// The folder's contents may be different now, even for a package with the same name, so everything is read again.
+async function reloadFolder() {
+  const was = S.dataDir;
+  await loadHealth();
+  if (S.dataDir === was) return;
+  await loadTemplates(); await loadHistory();
+  const p = S.pkg && S.packages.find(x => x.name === S.pkg.name && x.hasZip);
+  S.validation = null; S.testCache = {};
+  if (S.job?.finished) S.job = null;
+  usePackage(p || null);
+}
+
+/* ---------------- Start page ---------------- */
+
+function renderStart() {
+  const sf = S.sf, n = S.orgs.length;
+  const badge = (id, cls, text) => { $(id).className = 'badge ' + cls; $(id).textContent = text; };
+  if (sf === null) badge('startSfBadge', '', 'Checking…');
+  else badge('startSfBadge', sf ? 'upd' : 'warn', sf ? 'Installed' : sf === false ? 'Not Found' : 'Server Not Reachable');
+  $('startSf').innerHTML = sf ? `This free tool from Salesforce does the talking to your orgs. You have ${esc(SFUPD.version.replace('@salesforce/cli/', 'version '))}.`
+    : sf === false ? `This free tool from Salesforce does the talking to your orgs, and the app needs it. Install it, then check again.
+      <div class="row"><button type="button" class="primary" data-sfget>Get the Salesforce CLI</button><button type="button" data-sfcheck>Check Again</button></div>` : '';
+  if (S.orgsError) badge('startOrgBadge', 'warn', 'Couldn\'t Check');
+  else if (!S.orgsLoaded) badge('startOrgBadge', '', sf === false ? 'Needs the CLI' : sf === undefined ? 'Unknown' : 'Checking…');
+  else badge('startOrgBadge', n ? 'upd' : 'warn', n ? `${n} Connected` : 'None Yet');
+  $('startOrgs').innerHTML = S.orgsError ? `${esc(S.orgsError.slice(0, 300))}<div class="row"><button type="button" data-sfcheck>Try Again</button></div>` : !S.orgsLoaded ? (sf === false ? 'Install the Salesforce CLI first, then connect your orgs.' : '')
+    : n ? `<ul>${S.orgs.map(o => `<li>${esc(o.alias || o.username)} ${orgPill(o)}</li>`).join('')}</ul>`
+    : 'Connect the org you made changes in and the org they\'re going to. You log in on Salesforce\'s own page.';
+  $('btnStartGo').hidden = !S.orgsLoaded && !S.orgsError;
+  $('btnStartGo').textContent = n || S.orgsError ? 'Continue to Connect Salesforce Orgs →' : 'Get Started: Connect an Org →';
+}
+function startGo() {
+  showTab('orgs');
+  if (!S.orgs.length && !S.orgsError) { $('loginForm').hidden = false; $('loginAlias').focus(); }
+}
+async function checkSf(btn) {
+  btn.disabled = true;
+  try { if (await loadHealth()) await loadOrgs(); else if (S.sf === false) await uiAlert('The Salesforce CLI still wasn\'t found. If you just installed it, click Stop Server and open HQR Metadata Mover again.'); }
+  finally { btn.disabled = false; }
+}
+// The Start page has its own Salesforce CLI box, so the banner is for the other tabs.
+function showBanners() {
+  $('sfMissing').hidden = S.sf !== false || (S.tab === 'start' && setting('startPage'));
+}
+
+/* ---------------- Stopping when not used ---------------- */
+// Closing the window stops the server 10 minutes later. This is for a window left open: after the time picked under
+// Settings without a click, a key, scrolling or anything running, the server stops. The last half hour (or half the
+// time, if that's less) counts down on the Stop Server button, and any use starts the time over. Moving the mouse
+// doesn't count, so the countdown can be seen. ?idle=2 in the address makes it 2 minutes, to see how it looks.
+const IDLE = { id: Math.random().toString(36).slice(2), last: Date.now(), tick: Date.now(), calls: 0, counting: false, kept: 0, stopping: false };
+const IDLE_TEST = Number(new URLSearchParams(location.search).get('idle')) || 0;
+const idleLimit = () => IDLE_TEST ? IDLE_TEST * 6e4 : setting('idleHours') * 36e5;
+const idleBusy = () => IDLE.calls > 0 || (!!S.job && !S.job.finished);
+function markUse() { IDLE.last = Date.now(); }
+// Tells the server this window is open, and hears when any window of the app was last used: they share the server.
+async function ping() {
+  if (idleBusy()) markUse();
+  try { heardIdle(await callApi('/api/ping', { id: IDLE.id, idle: Date.now() - IDLE.last }, 'json')); } catch { }
+}
+const heardIdle = r => { if (typeof r.idle === 'number') IDLE.last = Math.max(IDLE.last, Date.now() - r.idle); };
+function idleTick() {
+  const now = Date.now(), limit = idleLimit(), warn = Math.min(18e5, limit / 2);
+  if (idleBusy()) markUse();
+  // The computer was asleep: count down again rather than stopping the moment it wakes.
+  if (now - IDLE.tick > 3e5 && limit) IDLE.last = Math.max(IDLE.last, now - limit + warn);
+  IDLE.tick = now;
+  const left = limit ? Math.max(0, IDLE.last + limit - now) : Infinity, b = $('btnStop');
+  if (!left) idleStop(limit);
+  IDLE.counting = left <= warn;
+  b.classList.toggle('counting', IDLE.counting);
+  const s = Math.ceil(left / 1000);
+  b.textContent = IDLE.counting ? `Server Stopping in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Stop Server';
+  b.title = IDLE.counting ? 'Not used for a while. Click to keep it running.' : 'Stop the local server';
+}
+function wireIdle() {
+  const used = e => {
+    if (IDLE.counting && e.target.closest?.('#btnStop')) IDLE.kept = Date.now();   // this click means "keep it running"
+    markUse();
+    if (IDLE.counting) idleTick();
+  };
+  for (const ev of ['pointerdown', 'keydown', 'wheel', 'input']) document.addEventListener(ev, used, { capture: true, passive: true });
+  IDLE.timer = setInterval(idleTick, 1000);
+}
+// The page stays as it is, so results that came in after the person left can still be read.
+async function idleStop(limit) {
+  if (IDLE.stopping) return;
+  IDLE.stopping = true;
+  const asked = IDLE.last;
+  try {
+    const r = await callApi('/api/shutdown', { id: IDLE.id, idleLimit: limit }, 'json');
+    if (r.ok === false) { heardIdle(r); IDLE.last = Math.max(IDLE.last, asked + 1000); IDLE.stopping = false; if (IDLE.last + limit > Date.now()) idleTick(); return; }   // another window is in use
+  } catch { }
+  clearInterval(pingTimer); clearInterval(IDLE.timer);
+  // A different title, so the shortcut doesn't bring this window to the front in place of a running one.
+  document.title = 'HQR Metadata Mover - Stopped';
+  $('btnStop').hidden = true; $('stoppedBar').hidden = false;
+  log('Stopped: not used for a while.');
+}
+async function stopServer() {
+  clearInterval(pingTimer); clearInterval(IDLE.timer); stopPolling();
+  try { await callApi('/api/shutdown', {}, 'json'); } catch { }
+  window.close();  // closes the app window; a normal browser tab ignores this and shows the message
+  document.title = 'HQR Metadata Mover - Stopped';
+  document.body.innerHTML = '<main style="padding-top:40px"><div class="card">HQR Metadata Mover stopped. You can close this window. To start it again, use the HQR Metadata Mover shortcut.</div></main>';
+}
+
 /* ---------------- Orgs ---------------- */
 
 async function loadHealth() {
   try {
     const h = await api('/api/health');
+    S.sf = !!h.sf; S.dataDir = h.dataDir || '';
     $('sfStatus').className = 'badge sfbtn ' + (h.sf ? 'sbx' : 'prod');
     if (h.sf) initSfNudge(h.sfVersion.split(' ')[0] || 'sf ready');
     else { $('sfStatus').textContent = 'sf not found'; $('sfStatus').title = 'Open the Salesforce CLI download page'; }
-    $('sfMissing').hidden = h.sf;
     if (h.stale) $('staleBanner').hidden = false;
     if (h.version) { $('verLabel').textContent = 'v' + h.version; initUpdateNudge(h); }
-    if (h.dataDir) { const sep = h.dataDir.includes('\\') ? '\\' : '/'; $('openData').textContent = h.dataDir.replace(/^.*[\\/](Documents|OneDrive[^\\/]*[\\/]Documents)[\\/]/i, 'Documents' + sep); }
+    $('ddCurrent').textContent = S.dataDir;
+    $('btnDdPick').hidden = !h.pickFolder;
+    $('btnDdChange').disabled = !!h.dataDirFixed;
+    $('btnDdChange').title = h.dataDirFixed ? 'This copy was started with a set folder' : '';
+    $('dirMissing').hidden = !h.missingDataDir;
+    S.missingDir = h.missingDataDir || '';
+    $('dirStray').hidden = !h.stray;
+    $('dirStray').innerHTML = h.stray ? `<strong>${h.stray.packages} package${h.stray.packages === 1 ? ' was' : 's were'} saved somewhere else while your folder was missing.</strong> To bring ${h.stray.packages === 1 ? 'it' : 'them'} back, move the package folders you want from
+      ${esc(h.stray.dir)} into the packages folder in ${esc(S.dataDir)}. <button type="button" class="link" data-strayopen>Open the Other Folder</button> <button type="button" class="link" data-straydone>Done, Don't Show Again</button>` : '';
+    $('dirMissing').innerHTML = h.missingDataDir ? `<strong>Your saved packages folder ${h.missingWhy === 'readonly' ? 'can\'t be written to' : 'can\'t be found'}:</strong> ${esc(h.missingDataDir)}. If it's on another drive or a network, check that it's connected, then stop and reopen the app.
+      Until then, packages are saved in ${esc(S.dataDir)}. <button type="button" class="link" data-pickdir>Choose a Folder</button>` : '';
+    showBanners(); renderStart();
     return h.sf;
   } catch (e) {
     $('sfStatus').textContent = 'server not reachable';
     $('sfStatus').className = 'badge sfbtn prod';
+    S.sf = undefined; renderStart();
     return false;
   }
 }
@@ -1019,9 +1419,10 @@ async function loadOrgs() {
       for (const o of arr(r[list])) if (o.username && !seen.has(o.username)) seen.set(o.username, o);
     }
     S.orgs = [...seen.values()].sort((a, b) => (a.alias || a.username).localeCompare(b.alias || b.username));
+    S.orgsLoaded = true; S.orgsError = '';
     renderOrgSelects();
     log(`Found ${S.orgs.length} connected org(s).`);
-  } catch (e) { log('Could not list orgs: ' + e.message, 'error'); }
+  } catch (e) { S.orgsError = e.message || 'The orgs couldn\'t be listed.'; renderStart(); log('Could not list orgs: ' + e.message, 'error'); }
 }
 
 function renderOrgSelects() {
@@ -1029,6 +1430,7 @@ function renderOrgSelects() {
     `<option value="${esc(o.username)}">${esc(o.alias ? `${o.alias} (${o.username})` : o.username)}${o.connectedStatus && o.connectedStatus !== 'Connected' ? ' — ' + esc(o.connectedStatus) : ''}</option>`).join('');
   $('logoutOrg').innerHTML = opts.replace('— choose —', 'Org to disconnect…');
   renderConnList();
+  if (S.packages.length) renderHistory();   // its results name the orgs
   for (const [sel, k] of [['srcOrg', 'source'], ['tgtOrg', 'target']]) {
     const el = $(sel); const cur = el.value || store.get(k, '');
     el.innerHTML = opts;
@@ -1070,13 +1472,18 @@ function orgMetaHtml(i) {
   return `<span class="badge ${k.cls}">${k.label}</span> ${esc(i.name)} · API ${esc(i.apiVersion)} · you: ${esc(i.userFullName || i.username)}`;
 }
 
+// An org that hasn't been opened yet this time is still known to be a sandbox by its address.
+function orgPill(o) {
+  const k = orgKind(S.info[o.username]) || (/\.sandbox\./.test(o.instanceUrl || '') ? { cls: 'sbx', label: 'Sandbox' } : null);
+  const st = o.connectedStatus && o.connectedStatus !== 'Connected' ? ` <span class="badge prod">${esc(o.connectedStatus)}</span>` : '';
+  return (k ? `<span class="badge ${k.cls}">${k.label}</span>` : '') + st;
+}
+
 function renderConnList() {
-  updateSummaries();
+  updateSummaries(); renderStart();
   $('connCount').textContent = S.orgs.length;
   $('connList').innerHTML = S.orgs.map(o => {
-    const k = orgKind(S.info[o.username]);
-    const st = o.connectedStatus && o.connectedStatus !== 'Connected' ? `<span class="badge prod">${esc(o.connectedStatus)}</span>` : '';
-    return `<div class="c"><b>${esc(o.alias || o.username)}</b> ${k ? `<span class="badge ${k.cls}">${k.label}</span>` : ''} ${st}
+    return `<div class="c"><b>${esc(o.alias || o.username)}</b> ${orgPill(o)}
       <button class="link small" data-rename="${esc(o.username)}" title="Change this org's alias">Rename</button>
       <div class="muted">${esc(o.alias ? o.username : '')}${o.alias ? '<br>' : ''}${esc((o.instanceUrl || '').replace(/^https:\/\//, ''))}</div></div>`;
   }).join('') || '<span class="muted small">No orgs connected yet.</span>';
@@ -1086,7 +1493,7 @@ function renderConnList() {
 function packageHasApex() { return (S.pkg?.components || []).some(c => c.type === 'ApexClass' || c.type === 'ApexTrigger'); }
 function applyDefaultTestLevel() {
   const i = S.info[$('tgtOrg').value];
-  if (!i) return;
+  if (!i || S.levelPicked) return;
   $('testLevel').value = !i.isSandbox && packageHasApex() ? 'RunLocalTests' : 'NoTestRun';
   onTestLevel();
 }
@@ -1170,7 +1577,10 @@ function renderTypeGrid() {
         <div class="small muted kindkey">Types badged <span class="badge lwr">LWR</span> or <span class="badge aura">Aura</span> only go with that kind of site. Pick the kind your site is.</div>
         ${boxes}
       </div></div>`;
-  }).join('');
+  }).join('') + `<div class="typegroup"><h4><label for="extraTypes">Extra Types</label> <span class="muted" id="extraCount"></span></h4>
+    <div class="small muted">Not in these lists? Add its API name, separated by commas.</div>
+    <textarea id="extraTypes" rows="3" spellcheck="false" placeholder="Territory2Model, PlatformEventChannel"></textarea>
+    <div class="small" id="extraBad" style="color:var(--warn);margin-top:6px"></div></div>`;
   $('extraTypes').value = store.get('extraTypes', '');
   syncExpAll();
   updateTypeCount();
@@ -1190,13 +1600,16 @@ function syncExpAll() {
   if (!expPick()) setSiteTypes(typeBoxes().some(i => i.checked && SITE_SCAN_TYPES.includes(i.value)));
 }
 const checkedTypes = () => [...new Set(typeBoxes().filter(i => i.checked).map(i => i.value))];
+const extraList = text => (text || '').split(/[\s,;]+/).filter(Boolean);
+const isTypeName = s => /^[A-Za-z][A-Za-z0-9]{1,79}$/.test(s);
 function selectedTypes() {
-  const t = checkedTypes();
-  const extra = $('extraTypes').value.split(',').map(s => s.trim()).filter(s => /^[A-Za-z]+$/.test(s));
-  return [...new Set([...t, ...extra])];
+  return [...new Set([...checkedTypes(), ...extraList($('extraTypes')?.value).filter(isTypeName)])];
 }
 function updateTypeCount() {
   $('typeCount').textContent = selectedTypes().length;
+  const extra = extraList($('extraTypes').value), bad = extra.filter(s => !isTypeName(s));
+  $('extraCount').textContent = extra.length - bad.length || '';
+  $('extraBad').textContent = bad.length ? `Not a type name: ${bad.join(', ')}` : '';
   store.set('types', checkedTypes());
   store.set('extraTypes', $('extraTypes').value);
   updateSummaries();
@@ -1212,15 +1625,16 @@ async function loadTemplates(json) {
   renderTemplates();
 }
 function renderTemplates() {
-  const cur = $('tplSelect').value;
-  $('tplSelect').innerHTML = '<option value="">— none —</option>' + S.templates.map((t, i) => `<option value="${i}">${esc(t.name)}</option>`).join('');
-  if (cur && S.templates[cur]) $('tplSelect').value = cur;
+  const cur = $('tplSelect').selectedOptions[0]?.dataset.name;
+  $('tplSelect').innerHTML = '<option value="">— none —</option>' + S.templates.map((t, i) => `<option value="${i}" data-name="${esc(t.name)}">${esc(t.name)}</option>`).join('');
+  const at = S.templates.findIndex(t => t.name === cur);   // by name: the list may have moved, or be another folder's
+  if (at >= 0) $('tplSelect').value = String(at);
   onTplSelect();
 }
 function onTplSelect() {
   const t = S.templates[$('tplSelect').value];
   $('btnTplApply').disabled = $('btnTplUpdate').disabled = $('btnTplDelete').disabled = !t;
-  $('tplInfo').textContent = t ? `${t.types.length + (t.extraTypes ? t.extraTypes.split(',').length : 0)} types` +
+  $('tplInfo').textContent = t ? `${t.types.length + extraList(t.extraTypes).filter(isTypeName).length} types` +
     (t.sinceDays != null ? ` · last ${t.sinceDays} days` : '') + (t.components?.length ? ` · ${t.components.length} components` : '') : '';
 }
 function captureTemplate(name, includeComponents) {
@@ -1363,7 +1777,7 @@ async function scan() {
   const siteRes = (chosen.includes('Network') || chosen.includes('CustomSite')) && !chosen.includes('StaticResource');
   const types = siteRes ? [...chosen, 'StaticResource'] : chosen;
   const siteOnly = list => siteRes ? list.filter(i => i.type !== 'StaticResource' || isSiteResource(i)) : list;
-  $('btnScan').disabled = true; $('scanWarnings').hidden = true;
+  $('btnScan').disabled = true; $('scanWarnings').hidden = true; updateNext();
   const warnings = [];
   try {
     if (!S.info[src]) await onOrgChange('source');
@@ -1406,7 +1820,8 @@ async function scan() {
     fillByFilter();
     $('scanResults').hidden = false; $('scanEmpty').hidden = true;
     updateSummaries();
-    if (!RF.scanning && S.tab === 'find') showTab('results');
+    if (shown.length) $('scanStatus').insertAdjacentHTML('afterbegin', `${shown.length} warning${shown.length === 1 ? '' : 's'}, shown under Choose Components · `);
+    if (!RF.scanning && S.tab === 'find' && setting('autoNext')) showTab('results');
     renderRows(); renderSites();
     rfRefreshIfShown();
     return true;
@@ -1414,8 +1829,27 @@ async function scan() {
     setScanStatus(esc('Scan failed: ' + e.message));
     log('Scan failed: ' + e.message, 'error');
     return false;
-  } finally { $('btnScan').disabled = false; }
+  } finally { $('btnScan').disabled = false; updateNext(); }
 }
+
+// Scan and Build are the main buttons until they're done for what's picked now. Then the Continue buttons are.
+function updateNext() {
+  const src = $('srcOrg').value, tgt = $('tgtOrg').value, scanning = $('btnScan').disabled;
+  const scanned = !!S.scanTime && S.scannedSource === src && S.scannedTarget === (tgt === src ? '' : tgt) && S.scannedTypes === [...selectedTypes()].sort().join(',');
+  $('btnScan').className = scanned ? '' : 'primary';
+  $('btnScan').textContent = scanned ? 'Scan Again' : 'Scan Orgs';
+  $('btnToResults').className = scanned ? 'primary' : '';
+  $('btnToResults').disabled = !S.scanTime || scanning;
+  $('btnToResults').title = S.scanTime ? '' : 'Scan first';
+  // Built from exactly this, since the last scan. A package from an earlier day can hold older versions of the same components.
+  const building = $('btnBuild').disabled, built = !building && !!S.pkg && S.builtFrom === buildKey();
+  $('btnBuild').className = built ? '' : 'primary';
+  $('btnToDeploy').className = built ? 'primary' : '';
+  $('btnToDeploy').disabled = !S.pkg || building;
+  $('btnToDeploy').textContent = !S.pkg || built || building ? 'Continue to Validate & Deploy →' : `Continue with ${S.pkg.name} →`;
+  $('btnToDeploy').title = !S.pkg ? 'Build a package first' : built ? '' : `Goes on with ${S.pkg.name}, built earlier. Build again to use what's picked here now.`;
+}
+const buildKey = () => [$('srcOrg').value, S.scanTime, ...[...S.selected.keys()].sort()].join('|');
 
 function fillByFilter() {
   const names = [...new Set(S.items.map(i => i.lastModifiedByName).filter(Boolean))].sort();
@@ -1533,17 +1967,22 @@ function renderSites() {
 function addSel(it) { S.selected.set(key(it), { type: it.type, fullName: it.fullName }); }
 function selectionChanged() { renderSelection(); renderRows(); store.set('selected', [...S.selected.values()]); }
 
+// Components as chips, grouped by type, with a button to take each one out where that makes sense.
+function chipGroups(comps, removable = false) {
+  const byType = {};
+  for (const m of comps) (byType[m.type] ||= []).push(m);
+  return Object.keys(byType).sort().map(t => `
+    <div class="selgroup"><div>${esc(t)} (${byType[t].length})</div><div class="chips">
+    ${byType[t].sort((a, b) => a.fullName.localeCompare(b.fullName)).map(m => `<span class="chip${removable ? '' : ' plain'}">${esc(m.fullName)}${removable ? `<button data-remove="${esc(key(m))}" title="Remove">×</button>` : ''}</span>`).join('')}
+    </div></div>`).join('');
+}
+
 function renderSelection() {
   const n = S.selected.size;
   $('selCount').textContent = `${n} component${n === 1 ? '' : 's'}`;
   updateSummaries();
   $('selEmpty').hidden = n > 0; $('selBox').hidden = n === 0; $('btnClearSel').hidden = n === 0;
-  const byType = {};
-  for (const [k, m] of S.selected) (byType[m.type] ||= []).push([k, m]);
-  $('selBox').innerHTML = Object.keys(byType).sort().map(t => `
-    <div class="selgroup"><div>${esc(t)} (${byType[t].length})</div><div class="chips">
-    ${byType[t].sort((a, b) => a[1].fullName.localeCompare(b[1].fullName)).map(([k, m]) => `<span class="chip">${esc(m.fullName)}<button data-remove="${esc(k)}" title="Remove">×</button></span>`).join('')}
-    </div></div>`).join('');
+  $('selBox').innerHTML = chipGroups([...S.selected.values()], true);
   $('xmlPreview').textContent = n ? buildPackageXml([...S.selected.values()], packageVersion()) : '';
 }
 
@@ -1574,7 +2013,7 @@ function parsePackageXml(text) {
 async function manualAdd() {
   const bad = [];
   for (const line of $('manualAdd').value.split('\n').map(s => s.trim()).filter(Boolean)) {
-    const m = line.match(/^([A-Za-z]+)\s*:\s*(.+)$/);
+    const m = line.match(/^([A-Za-z][A-Za-z0-9]*)\s*:\s*(.+)$/);
     if (m) addSel({ type: m[1], fullName: m[2].trim() }); else bad.push(line);
   }
   $('manualAdd').value = bad.join('\n');
@@ -1595,19 +2034,21 @@ async function buildPackage() {
   let name = $('pkgName').value.trim().replace(/\s+/g, '-');
   while (!/^[\w\-]{1,80}$/.test(name)) {
     const typed = await uiPrompt(name ? 'Package names can only use letters, numbers, - and _. Enter a different name:' : 'Name this package so you can find it later in Package History:',
-      { ok: 'Use This Name', placeholder: 'e.g. Portal-Phase2', value: name, title: 'Package Name' });
+      { ok: 'Use This Name', placeholder: 'e.g. Portal-Phase2', value: name, title: 'Name the Package' });
     if (typed === null) return;
     name = typed.trim().replace(/\s+/g, '-');
   }
   $('pkgName').value = name; updateSummaries();
   if (S.packages.some(p => p.name === name) && !await uiConfirm(`A package named "${name}" exists. Replace it?`)) return;
-  const xml = buildPackageXml([...S.selected.values()], packageVersion());
-  $('btnBuild').disabled = true;
+  // What's picked right now. It can change while the retrieve runs, and the package must be described as it was asked for.
+  const comps = [...S.selected.values()], ver = packageVersion(), from = buildKey();
+  const xml = buildPackageXml(comps, ver);
+  $('btnBuild').disabled = true; updateNext();
   $('buildStatus').innerHTML = '<span class="spin"></span> Retrieving from source…';
   $('buildResult').innerHTML = '';
   try {
     const r = await api('/api/retrieve', {
-      org: src, name, packageXml: xml, apiVersion: packageVersion(), count: S.selected.size,
+      org: src, name, packageXml: xml, apiVersion: ver, count: comps.length,
       note: $('pkgNote').value, sourceLabel: S.info[src]?.name || src,
     });
     let j = null; try { j = parseSf(r); } catch { }
@@ -1619,33 +2060,33 @@ async function buildPackage() {
     // A site whose CustomSite points at a static resource that isn't in the package fails to deploy, and so does
     // everything that depends on that site. Skip the ones the target already has.
     const gaps = arr(r.missingResources).filter(g => !S.targetIndex?.has(key({ type: 'StaticResource', fullName: g.resource })));
-    const stay = msgs.length || gaps.length;
     $('buildResult').innerHTML = `<div class="notice ok">Package <strong>${esc(name)}</strong> built: ${files.length} file(s) retrieved.
       <button class="link" data-open="${esc(name)}">Open Folder</button></div>` +
       (msgs.length ? `<div class="notice warn" style="margin-top:8px"><strong>Retrieve Warnings</strong> — these components were not included:<br>${msgs.map(m => esc(`${m.fileName || ''}: ${m.problem || JSON.stringify(m)}`)).join('<br>')}</div>` : '') +
       gaps.map(g => `<div class="notice warn" style="margin-top:8px"><strong>Missing static resource</strong> — the site <strong>${esc(g.site)}</strong> uses
         <strong>${esc(g.resource)}</strong>, which isn't in this package. Without it the deploy fails on the site and on everything that depends on it
         (Network, branding, menus, site config). Ignore this only if the target already has it.
-        <button class="small" data-addres="${esc(g.resource)}">Add to Package</button></div>`).join('') +
-      (stay ? `<div class="row" style="margin-top:8px"><button class="primary" data-goto="4">Continue to Validate &amp; Deploy →</button></div>` : '');
+        <button class="small" data-addres="${esc(g.resource)}">Add to Package</button></div>`).join('');
     $('buildResult').querySelectorAll('[data-addres]').forEach(b => b.onclick = () => {
       addSel({ type: 'StaticResource', fullName: b.dataset.addres });
       selectionChanged();
       b.closest('.notice').innerHTML = `Added <strong>${esc(b.dataset.addres)}</strong> to the selection. Click <strong>Build Package from Source</strong> again to include it.`;
     });
     log(`Built package ${name} (${files.length} files, ${msgs.length} warnings${gaps.length ? `, ${gaps.length} missing static resource(s)` : ''}).`);
-    S.pkg = { name, components: [...S.selected.values()], sourceOrg: src, sourceLabel: S.info[src]?.name || src, apiVersion: packageVersion() };
+    S.pkg = { name, components: comps, sourceOrg: src, sourceLabel: S.info[src]?.name || src, apiVersion: ver };
+    S.builtFrom = from;
     S.validation = null;
+    if (S.job?.finished && S.job.pkg === name) S.job = null;   // that was the package's earlier contents
+    store.set('pkg', name);
     renderCurrentPkg();
     await loadHistory();
     // With warnings, stay on Build Package so they can be read first.
-    if (stay) $('buildResult').querySelector('[data-goto]').onclick = () => showTab('deploy');
-    else showTab('deploy');
+    if (setting('autoNext') && S.tab === 'package' && !msgs.length && !gaps.length) showTab('deploy');
   } catch (e) {
     $('buildStatus').textContent = '';
     $('buildResult').innerHTML = `<div class="notice bad">${esc(e.message)}</div>`;
     log('Build failed: ' + e.message, 'error');
-  } finally { $('btnBuild').disabled = false; }
+  } finally { $('btnBuild').disabled = false; updateNext(); }
 }
 
 async function downloadXml() {
@@ -1658,14 +2099,57 @@ async function downloadXml() {
 
 /* ---------------- Deploy ---------------- */
 
+// The package under Validate & Deploy changed: a new build, or one picked from the list or from History.
 function renderCurrentPkg() {
-  const p = S.pkg;
-  $('pkgCurrent').innerHTML = p
-    ? `Package <strong>${esc(p.name)}</strong> · ${p.components.length} components · from ${esc(p.sourceLabel || p.sourceOrg || '?')}
-       <button class="link" data-open="${esc(p.name)}">Open Folder</button>`
-    : 'No package yet. Build one under Build Package, or pick one from Package History under History.';
+  // The last job's results show with their own package, and come back when it's picked again.
+  $('jobBox').hidden = !S.job || (S.job.finished && S.job.pkg !== S.pkg?.name);
+  S.levelPicked = false;
   applyDefaultTestLevel();
   updateDeployButtons();
+}
+function usePackage(p) {
+  S.pkg = p && { name: p.name, components: p.components, sourceOrg: p.meta.sourceOrg, sourceLabel: p.meta.sourceLabel, apiVersion: p.meta.apiVersion };
+  store.set('pkg', p?.name || '');
+  renderCurrentPkg();   // a passed validation is kept: Quick Deploy checks that it's for this package and target
+}
+
+const orgWithPill = org => { const k = orgKind(S.info[org]); return esc(orgLabel(org)) + (k ? ` <span class="badge ${k.cls}">${k.label}</span>` : ''); };
+const RUN_NAMES = { validate: 'Validation', deploy: 'Deploy', quick: 'Quick Deploy', rollback: 'Rollback' };
+// A package's latest result per org and kind of run (validate / deploy / rollback), newest first.
+// A run that started and never reported back (the window was closed) shows as unknown. A run from before the package was
+// last built, under the same name, says so: those results aren't for what's in it now.
+function resultPills(p) {
+  const latest = new Map(), ended = new Set(p.deploys.filter(d => d.event === 'end').map(d => d.jobId));
+  for (const d of p.deploys) {
+    if (d.event !== 'end' && (d.event !== 'start' || !d.jobId || ended.has(d.jobId) || (S.job && !S.job.finished && S.job.id === d.jobId))) continue;
+    const k = d.target + '|' + (d.mode === 'quick' ? 'deploy' : d.mode);
+    latest.delete(k); latest.set(k, d);
+  }
+  const built = Date.parse(p.meta.created) || 0;
+  return [...latest.values()].reverse().map(d => {
+    const old = Date.parse(d.time) < built, status = d.event === 'start' ? 'Result Unknown' : d.status.replace(/([a-z])([A-Z])/g, '$1 $2');
+    const cls = old ? '' : d.event === 'start' ? 'warn' : /^Succeeded/.test(d.status) ? 'sbx' : 'prod';
+    const tip = `${fmtDate(d.time)} · ${d.target}${d.event === 'start' ? ' · See Deployment Status in Setup' : ''}${old ? ' · The package was built again after this' : ''}`;
+    return `<span class="badge ${cls}" title="${esc(tip)}">${RUN_NAMES[d.mode] || esc(d.mode)} → ${esc(orgLabel(d.target))}: ${esc(status)}${old ? ' (earlier build)' : ''}</span>`;
+  }).join(' ');
+}
+// What's being deployed, from where, to where, and how it has gone so far.
+function renderPkgFacts() {
+  const p = S.pkg, saved = p && S.packages.find(x => x.name === p.name), tgt = $('tgtOrg').value;
+  const running = !!S.job && !S.job.finished;
+  const names = S.packages.filter(x => x.hasZip && (!x.archived || x.name === p?.name)).map(x => x.name);
+  if (p && !names.includes(p.name)) names.unshift(p.name);
+  const opts = `<option value="">${names.length ? '— choose a package —' : 'No packages yet. Build one first.'}</option>` + names.map(n => `<option>${esc(n)}</option>`).join('');
+  const sel = $('pkgSelect');
+  if (sel.dataset.opts !== opts) { sel.innerHTML = opts; sel.dataset.opts = opts; }
+  sel.value = p?.name || ''; sel.disabled = running;
+  $('btnPkgOpen').hidden = !p; $('btnPkgOpen').dataset.open = p?.name || '';
+  $('pkgFrom').innerHTML = !p ? '—' : S.orgs.some(o => o.username === p.sourceOrg) ? orgWithPill(p.sourceOrg) : esc(p.sourceLabel || p.sourceOrg || '?');
+  $('pkgTo').innerHTML = tgt ? orgWithPill(tgt) : 'Pick a target under <button class="link" data-goto="orgs">Connect Salesforce Orgs</button>';
+  const now = running && S.job.pkg === p?.name ? `<span class="badge new">${RUN_NAMES[S.job.mode]} → ${esc(orgLabel(S.job.target))}: In Progress</span> ` : '';
+  $('pkgResults').innerHTML = !p ? '—' : now + (saved ? resultPills(saved) : '') || '<span class="muted">Not validated or deployed yet</span>';
+  $('pkgCompsBox').hidden = !p; $('pkgCompCount').textContent = p?.components.length || 0;
+  $('pkgComps').innerHTML = p ? chipGroups(p.components) : '';
 }
 
 function onTestLevel() {
@@ -1703,11 +2187,19 @@ function updateDeployButtons() {
     : $('testLevel').value === 'NoTestRun' ? 'Validate runs a check-only deploy. Quick deploy needs a validation that ran tests.' : '';
   if (S.pkg && kind?.prod) $('deployHint').textContent += ' Target is PRODUCTION.';
   else if (S.pkg && info && !info.isSandbox && packageHasApex() && $('testLevel').value === 'NoTestRun') $('deployHint').textContent += ' Developer Edition orgs need tests when the package has Apex.';
-  updateSummaries();   // the Validate & Deploy heading follows the job
+  updateSummaries();
 }
 
 async function startJob(mode) {
-  const tgt = $('tgtOrg').value; const info = S.info[tgt]; const p = S.pkg;
+  const tgt = $('tgtOrg').value; const p = S.pkg;
+  // Which kind of org this is decides the production check and the tests, so nothing starts until that's known.
+  if (!S.info[tgt]) {
+    $('deployHint').textContent = `Checking ${orgLabel(tgt)}…`;
+    await onOrgChange('target');
+    if ($('tgtOrg').value !== tgt || S.pkg !== p || (S.job && !S.job.finished)) return;
+  }
+  const info = S.info[tgt];
+  if (!info) return await uiAlert(`Couldn't connect to ${orgLabel(tgt)}, so nothing was started. The reason is under Target on Connect Salesforce Orgs.`);
   const level = $('testLevel').value;
   const tests = $('tests').value.split(',').map(s => s.trim()).filter(Boolean);
   if (level === 'RunSpecifiedTests' && !tests.length) return await uiAlert('List the test classes to run.');
@@ -1834,7 +2326,7 @@ async function poll() {
   } catch (e) {
     job.errors = (job.errors || 0) + 1;
     if (job.errors > 5) {
-      job.finished = true; job.status = 'Unknown'; updateDeployButtons();
+      job.finished = true; job.status = 'Unknown'; updateDeployButtons(); loadHistory();
       $('jobBox').insertAdjacentHTML('beforeend', `<div class="notice bad" style="margin-top:8px">Lost track of the job: ${esc(e.message)}. Check Deployment Status in Setup.</div>`);
       return;
     }
@@ -1856,7 +2348,7 @@ function renderJob(job, d) {
   const setupLink = info ? `${info.instanceUrl}/lightning/setup/DeployStatus/page?address=${encodeURIComponent('/changemgmt/monitorDeploymentsDetails.apexp?asyncId=' + job.id)}` : '';
   $('jobBox').innerHTML = `
     <div class="notice ${ok ? 'ok' : bad ? 'bad' : 'info'}">
-      ${ok || bad ? '' : '<span class="spin"></span> '}<strong>${title}: ${esc(d.status)}</strong>${d.stateDetail ? ' · ' + esc(d.stateDetail) : ''}
+      ${ok || bad ? '' : '<span class="spin"></span> '}<strong>${title} of ${esc(job.pkg)} ${{ validate: 'against', rollback: 'in' }[job.mode] || 'to'} ${esc(orgLabel(job.target))}: ${esc(d.status.replace(/([a-z])([A-Z])/g, '$1 $2'))}</strong>${d.stateDetail ? ' · ' + esc(d.stateDetail) : ''}
       · ${elapsed}s · <span class="small">${esc(job.id)}</span>
       ${setupLink ? ` · <a href="${esc(setupLink)}" target="_blank" rel="noopener">View in Setup</a>` : ''}
       ${ok || bad ? '' : updateHintHtml()}
@@ -1985,7 +2477,7 @@ async function loadHistory() {
       const backups = arr(p.backups).map(t => { try { return JSON.parse(t); } catch { return null; } }).filter(Boolean)
         .sort((a, b) => b.created.localeCompare(a.created));
       return { ...p, meta, deploys, backups, components: parsePackageXml(p.packageXml || '') };
-    });
+    }).sort((a, b) => (Date.parse(b.meta.created) || 0) - (Date.parse(a.meta.created) || 0));
     renderHistory();
     rfRefreshIfShown();
   } catch (e) { $('hist').innerHTML = `<span class="muted small">${esc(e.message)}</span>`; }
@@ -2004,19 +2496,16 @@ function renderHistory() {
   const show = $('showArchived').checked;
   const list = S.packages.map((p, i) => [p, i]).filter(([p]) => show || !p.archived);
   if (!list.length) { $('hist').innerHTML = `<span class="muted small">${S.packages.length ? 'All packages are archived.' : 'No packages yet.'}</span>`; return; }
-  $('hist').innerHTML = list.map(([p, i]) => {
-    const ends = p.deploys.filter(d => d.event === 'end');
-    // Latest result per org and kind of run (validate / deploy / rollback), newest first.
-    const latest = new Map();
-    for (const d of ends) latest.set(d.target + '|' + (d.mode === 'quick' ? 'deploy' : d.mode), d);
-    const pills = [...latest.values()].reverse().map(d => {
-      const ok = /^Succeeded/.test(d.status);
-      return `<span class="badge ${ok ? 'sbx' : 'prod'}" title="${esc(`${fmtDate(d.time)} · ${d.target}`)}">${esc(d.mode)} → ${esc(orgLabel(d.target))}: ${esc(d.status)}</span>`;
-    }).join(' ');
+  $('hist').innerHTML = list.map(([p, i], at) => {
+    const pills = resultPills(p);
+    // The newest package is open and the rest are just a title and how they went, until one is clicked.
+    const open = S.histOpen.get(p.name) ?? at === 0;
+    const title = `<button type="button" class="histtoggle" data-toggle="${i}" aria-expanded="${open}"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5l7 7 7-7z"/></svg>${esc(p.name)}</button>`;
+    if (!open) return `<div class="histrow shut${p.archived ? ' archived' : ''}"><div class="histmain">${title} ${pills}${p.hasZip ? '' : ' <span class="badge warn">not retrieved</span>'}</div></div>`;
     const line2 = [p.meta.note ? `<span class="small">${esc(p.meta.note)}</span>` : '', pills, p.hasZip ? '' : '<span class="badge warn">not retrieved</span>'].filter(Boolean).join(' ');
     return `<div class="histrow${p.archived ? ' archived' : ''}">
       <div class="histmain">
-        <span class="t">${esc(p.name)}</span>
+        ${title}
         <span class="small muted">${esc(fmtDate(p.meta.created))} · ${p.components.length} components · from ${esc(p.meta.sourceLabel || p.meta.sourceOrg || '?')}</span>
       </div>
       <div class="histbtns">
@@ -2044,7 +2533,8 @@ async function deletePackage(p) {
   if (!await uiConfirm(`Delete package "${p.name}" and its folder from this computer?${rb}\nThis can't be undone. (Archive hides it instead.)`, { ok: 'Delete', danger: true })) return;
   try {
     await api('/api/package/delete', { pkg: p.name });
-    if (S.pkg?.name === p.name) { S.pkg = null; renderCurrentPkg(); }
+    if (S.validation?.pkg === p.name) S.validation = null;
+    if (S.pkg?.name === p.name) usePackage(null);
     log(`Deleted package ${p.name}.`);
   } catch (e) { await uiAlert('Delete failed: ' + e.message); }
   await loadHistory();
@@ -2100,21 +2590,21 @@ function rfSyncOrgs() {
     // A date typed by hand is remembered for that sandbox; a date read from the org is read again each time.
     $('rfSince').value = store.get('rfSince', {})[sbx] || '';
   }
-  const pill = org => { const k = orgKind(S.info[org]); return k ? ` <span class="badge ${k.cls}">${k.label}</span>` : ''; };
-  $('rfOrgs').className = 'notice ' + (problem ? 'warn' : 'info');
+  $('rfOrgs').className = problem ? 'notice warn' : 'facts';
   $('rfOrgs').innerHTML = problem ? esc(problem)
-    : `Sandbox to refresh: <strong>${esc(orgLabel(sbx))}</strong>${pill(sbx)} &nbsp;←&nbsp; refreshed from: <strong>${esc(orgLabel(parent))}</strong>${pill(parent)}
-       <span class="small">(the Source and Target under Connect Salesforce Orgs)</span>`;
+    : `<span class="k">Sandbox to refresh</span><span>${orgWithPill(sbx)}</span><span class="k">Refreshing from</span><span>${orgWithPill(parent)}</span>`;
   $('btnRfRun').disabled = !!problem || RF.busy; $('btnRfRescan').disabled = !!problem || RF.busy;
   $('btnRfLookup').disabled = !!problem || RF.looking;
   const risk = RF.rows.filter(r => r.cls === 'risk').length;
-  $('tabnRefresh').textContent = RF.ran ? `${risk} at risk` : '';
+  $('tabnRefresh').textContent = RF.ran ? risk : '';
+  $('tabnRefresh').title = `${risk} at risk`;
+  $('btnRfBackup').disabled = !risk || RF.busy;
   $('tabnRefresh').className = 'badge tabn' + (RF.ran && risk ? ' fail' : '');
   // The shortcut on the first tab is for the usual case, a sandbox and the production org it's refreshed from.
   const ready = !problem && !!S.info[sbx]?.isSandbox && !!orgKind(S.info[parent])?.prod;
   $('btnGoRefresh').disabled = !ready;
-  $('goRefreshHint').textContent = ready ? `Lists what a refresh of ${orgLabel(sbx)} would remove, so it can be saved first.`
-    : 'Skip is for a refresh: pick the sandbox as the Source and production as the Target.';
+  $('btnGoRefresh').title = ready ? `Lists what a refresh of ${orgLabel(sbx)} would remove, so it can be saved first.`
+    : 'For a sandbox refresh: pick the sandbox as the Source and production as the Target.';
   // With the report open, the refresh date is read once for each pair of orgs, as soon as both are connected.
   if (!problem && RF.lookedUp !== pair && S.info[sbx] && S.info[parent] && S.tab === 'refresh') rfLookup(true);
 }
@@ -2141,12 +2631,12 @@ async function rfLookup(auto = false) {
   const d = r.found ? sfDate(r.refreshedAt) : null;
   if (d && !isNaN(d)) {
     $('rfSince').value = localInput(d);
-    $('rfLookupInfo').textContent = `Read from ${pl}: sandbox ${r.sandboxName || sl} was last refreshed ${fmtDate(d.toISOString())}.`;
+    $('rfLookupInfo').textContent = `Read from ${pl}.`;
     log(`Sandbox Refresh Report: ${sl} was last refreshed ${fmtDate(d.toISOString())} (read from ${pl}).`);
     if (RF.ran) rfRefreshIfShown();
     return true;
   }
-  $('rfLookupInfo').textContent = `Couldn't read the date from ${pl}. Enter it by hand: Setup › Sandboxes in production shows when each sandbox was last refreshed.`;
+  $('rfLookupInfo').textContent = `Couldn't read the date from ${pl}. Enter it yourself: Setup › Sandboxes in production shows it.`;
   log(`Sandbox Refresh Report: couldn't read ${sl}'s refresh date from ${pl}. ${r.reason || ''}`);
   return false;
 }
@@ -2302,7 +2792,6 @@ function renderRefresh() {
   $('rfInfo').textContent = `${rows.length} shown${rows.length > MAX_ROWS ? ` (first ${MAX_ROWS} listed here; Copy as Text and Download CSV have them all)` : ''} of ${RF.rows.length} changed in ${sl} since ${fmtDate(new Date(RF.since).toISOString())}` +
     (RF.managed ? ` · ${RF.managed} managed-package component${RF.managed === 1 ? '' : 's'} left out` : '');
   const risk = n('risk');
-  $('btnRfBackup').disabled = !risk || RF.busy;
   $('btnRfBackup').textContent = risk ? `Back Up ${risk} At-Risk Component${risk === 1 ? '' : 's'}…` : 'Back Up At-Risk Components…';
   $('btnRfCopy').disabled = $('btnRfCsv').disabled = !rows.length;
   $('rfActionInfo').textContent = risk ? '' : RF.rows.length ? 'Nothing is at risk.' : '';
@@ -2429,9 +2918,17 @@ async function rfBackup() {
 function showTab(id, scroll = true) {
   S.tab = id;
   document.querySelectorAll('[data-panel]').forEach(p => p.classList.toggle('on', p.dataset.panel === id));
-  document.querySelectorAll('#tabs button').forEach(t => t.setAttribute('aria-selected', t.dataset.tab === id));
+  markFirstCard(); showBanners();
+  document.querySelectorAll('#tabs button').forEach(t => { t.setAttribute('aria-selected', t.dataset.tab === id); t.tabIndex = t.dataset.tab === id ? 0 : -1; });
   if (scroll) window.scrollTo(0, 0);
   updateSummaries();
+}
+
+// The first card on the tab joins the tabs above it.
+function markFirstCard() {
+  const on = [...document.querySelectorAll('main > [data-panel]')];
+  const first = on.find(p => p.classList.contains('on') && !p.hidden);
+  on.forEach(p => p.classList.toggle('first', p === first));
 }
 
 function orgLabel(org) {
@@ -2442,27 +2939,14 @@ function orgLabel(org) {
 
 function updateSummaries() {
   const src = $('srcOrg').value, tgt = $('tgtOrg').value;
-  const pill = org => { const k = orgKind(S.info[org]); return k ? ` <span class="badge ${k.cls}">${k.label}</span>` : ''; };
-  $('sum1').innerHTML = `Source: ${esc(orgLabel(src))}${pill(src)} &nbsp;→&nbsp; Target: ${esc(orgLabel(tgt))}${pill(tgt)}`;
+  $('sum1').innerHTML = src || tgt ? `Source: ${orgWithPill(src)} &nbsp;→&nbsp; Target: ${orgWithPill(tgt)}` : 'No orgs picked yet';
   $('sum2').innerHTML = S.scanTime ? `<b>${S.items.length} components scanned in ${esc(orgLabel(S.scannedSource))}</b>` + (S.scannedTarget ? `, compared with ${esc(orgLabel(S.scannedTarget))}` : '') +
     ` · ${S.scannedTypes.split(',').length} types · scanned ${new Date(S.scanTime).toLocaleTimeString([], { timeStyle: 'short' })}` : '';
   $('tabnResults').textContent = S.scanTime ? S.items.length : '';
   $('tabnPackage').textContent = S.selected.size || '';
-  // The last result for this package and target, as a pill: Validation: Succeeded, Deploy: Failed, and so on.
-  const last = jobFor(S.pkg, tgt);
-  let status = '';
-  if (last) {
-    const st = !last.finished ? 'In Progress' : last.status === 'SucceededPartial' ? 'Partly Succeeded' : last.status || 'Unknown';
-    const cls = st === 'Succeeded' ? 'upd' : st === 'In Progress' ? 'new' : st === 'Partly Succeeded' ? 'warn' : 'fail';
-    status = ` <span class="badge status ${cls}">${{ validate: 'Validation', deploy: 'Deploy', quick: 'Quick Deploy', rollback: 'Rollback' }[last.mode]}: ${esc(st)}</span>` +
-      (last.mode === 'validate' && st === 'Succeeded' && S.validation?.id === last.id ? ' Quick Deploy ready' : '');
-  }
-  // The heading names the next thing to do: Validate, then Deploy once a validation passed, then Deployed.
-  const done = last?.finished && last.status === 'Succeeded';
-  const verb = done && ['deploy', 'quick'].includes(last.mode) ? 'Deployed'
-    : done && last.mode === 'validate' ? 'Deploy' : 'Validate';
-  const from = esc(S.pkg ? orgLabel(S.pkg.sourceOrg) || S.pkg.sourceLabel || '' : src ? orgLabel(src) : '');
-  $('sum4').innerHTML = `<b>${verb} ${from ? from + ' → ' : ''}${esc(orgLabel(tgt))}</b>` + (S.pkg ? ` · package ${esc(S.pkg.name)}${status}` : '');
+  renderPkgFacts(); updateNext();
+  // The full name for screen readers, whatever a narrow window leaves showing.
+  document.querySelectorAll('#tabs button').forEach(t => t.setAttribute('aria-label', t.title + (t.querySelector('.tabn')?.textContent ? `, ${t.querySelector('.tabn').textContent}` : '')));
   const active = S.packages.filter(p => !p.archived).length;
   $('sumHist').textContent = `${active} package${active === 1 ? '' : 's'}`;
   $('tabnHistory').textContent = active || '';
@@ -2488,12 +2972,15 @@ function rollbackRow(p, b) {
 
 function wire() {
   $('srcOrg').onchange = () => onOrgChange('source');
-  $('tgtOrg').onchange = () => onOrgChange('target');
-  $('btnSwap').onclick = () => { const a = $('srcOrg').value; $('srcOrg').value = $('tgtOrg').value; $('tgtOrg').value = a; onOrgChange('source'); onOrgChange('target'); };
+  $('tgtOrg').onchange = () => { S.levelPicked = false; onOrgChange('target'); };
+  $('btnSwap').onclick = () => { const a = $('srcOrg').value; $('srcOrg').value = $('tgtOrg').value; $('tgtOrg').value = a; S.levelPicked = false; onOrgChange('source'); onOrgChange('target'); };
   $('btnRefreshOrgs').onclick = loadOrgs;
   $('connList').onclick = e => { const b = e.target.closest('[data-rename]'); if (b) renameOrg(b.dataset.rename); };
-  $('connBox').classList.toggle('closed', store.get('connClosed', false));
-  $('connHead').onclick = () => { const c = $('connBox').classList.toggle('closed'); store.set('connClosed', c); };
+  const closeConn = c => { $('connBox').classList.toggle('closed', c); $('connHead').setAttribute('aria-expanded', !c); };
+  closeConn(store.get('connClosed', false));
+  $('connHead').onclick = () => { const c = !$('connBox').classList.contains('closed'); closeConn(c); store.set('connClosed', c); };
+  $('btnStartGo').onclick = startGo;
+  $('startSf').onclick = e => { if (e.target.closest('[data-sfget]')) openSfUpdatePage(); };
   $('btnShowLogin').onclick = () => { $('loginForm').hidden = !$('loginForm').hidden; };
   $('btnShowLogout').onclick = () => { $('logoutForm').hidden = !$('logoutForm').hidden; };
   $('loginEnv').onchange = () => { $('loginUrlWrap').hidden = $('loginEnv').value !== 'custom'; };
@@ -2513,7 +3000,7 @@ function wire() {
     const on = !boxes.every(b => b.checked);
     boxes.forEach(b => { b.checked = on; syncTypeBoxes(b); }); updateTypeCount();
   });
-  $('extraTypes').oninput = updateTypeCount;
+  $('typeGrid').addEventListener('input', e => { if (e.target.id === 'extraTypes') updateTypeCount(); });
   $('btnScan').onclick = scan;
 
   for (const id of ['since', 'byFilter', 'statusFilter', 'onlyChanged', 'hideManaged']) $(id).addEventListener('change', () => {
@@ -2558,7 +3045,7 @@ function wire() {
   $('btnBuild').onclick = buildPackage;
   $('btnDownloadXml').onclick = downloadXml;
 
-  $('testLevel').onchange = onTestLevel;
+  $('testLevel').onchange = () => { S.levelPicked = true; onTestLevel(); };
   $('btnChooseTests').onclick = chooseTests;
   $('testSearch').oninput = renderTestList;
   $('testSuggestedOnly').onchange = renderTestList;
@@ -2616,12 +3103,19 @@ function wire() {
   };
   $('btnArchiveFailed').onclick = archiveFailed;
   $('showArchived').onchange = renderHistory;
+  $('pkgSelect').onchange = () => usePackage(S.packages.find(p => p.name === $('pkgSelect').value) || null);
   $('hist').onclick = e => {
-    const t = e.target;
+    const t = e.target, tog = t.closest('[data-toggle]');
+    if (tog) {
+      const i = tog.dataset.toggle;
+      S.histOpen.set(S.packages[i].name, tog.getAttribute('aria-expanded') !== 'true');
+      renderHistory();
+      $('hist').querySelector(`[data-toggle="${i}"]`)?.focus();
+      return;
+    }
     if (t.dataset.use) {
       const p = S.packages[t.dataset.use];
-      S.pkg = { name: p.name, components: p.components, sourceOrg: p.meta.sourceOrg, sourceLabel: p.meta.sourceLabel, apiVersion: p.meta.apiVersion };
-      S.validation = null; renderCurrentPkg();
+      usePackage(p);
       log(`Using package ${p.name} for deploy.`);
       showTab('deploy');
     }
@@ -2634,8 +3128,15 @@ function wire() {
     if (t.dataset.delete) deletePackage(S.packages[t.dataset.delete]);
   };
 
+  // Arrow keys move along the tabs, and Enter or Space opens one.
+  $('tabs').addEventListener('keydown', e => {
+    const all = [...$('tabs').children], at = all.indexOf(document.activeElement);
+    const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (at < 0 || to === undefined) return;
+    e.preventDefault(); all[(to + all.length) % all.length].focus();
+  });
   $('tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) showTab(t.dataset.tab); };
-  document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => showTab(b.dataset.goto));
+  document.addEventListener('click', e => { const b = e.target.closest('[data-goto]'); if (b) showTab(b.dataset.goto); });
   $('pkgName').addEventListener('input', updateSummaries);
   document.addEventListener('click', async e => {
     const rbPkg = e.target.dataset?.rollbackPkg;
@@ -2648,11 +3149,8 @@ function wire() {
     if (name) api('/api/open', { pkg: name }).catch(err => uiAlert(err.message));
   });
   $('btnStop').onclick = async () => {
-    if (!await uiConfirm('Stop HQR Metadata Mover? Running deployments keep going in Salesforce.', { ok: 'Stop Server', danger: true })) return;
-    try { await api('/api/shutdown', {}); } catch { }
-    clearInterval(pingTimer);
-    window.close();  // closes the app window; a normal browser tab ignores this and shows the message
-    document.body.innerHTML = '<main><div class="card">HQR Metadata Mover stopped. You can close this window. To start it again, use the HQR Metadata Mover shortcut.</div></main>';
+    if (Date.now() - IDLE.kept < 2000) { IDLE.kept = 0; return; }   // clicked during the countdown, to keep it running
+    if (await uiConfirm('Stop HQR Metadata Mover? Running deployments keep going in Salesforce.', { ok: 'Stop Server', danger: true })) stopServer();
   };
 
   // Web and email links open in the normal browser (signed in to Salesforce), not inside the app window.
@@ -2664,15 +3162,17 @@ function wire() {
     api('/api/openurl', { url: a.href }).catch(() => window.open(a.href, '_blank', 'noopener'));
   }, true);
   // Checking in tells the server a window is still open; it stops on its own 10 minutes after the last one closes.
-  pingTimer = setInterval(() => api('/api/ping', {}).catch(() => {}), 30000);
+  ping();
+  // Closing or reloading: this window no longer counts as one that's in use.
+  addEventListener('pagehide', () => { if (SERVED) fetch('/api/ping', { method: 'POST', keepalive: true, headers: { 'X-Token': TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: IDLE.id, gone: true }) }).catch(() => { }); });
+  pingTimer = setInterval(ping, 30000);
 
   // Version badge and the "Update HQR Metadata Mover" hint both open the Store / downloads page.
   $('verBtn').onclick = openUpdatePage;
   $('sfStatus').onclick = openSfUpdatePage;
   document.addEventListener('click', e => { if (e.target.closest('.upd-go')) openUpdatePage(); });
 
-  // Footer: open the data folder, and the share menu.
-  $('openData').onclick = e => { e.preventDefault(); api('/api/open', {}).catch(err => uiAlert(err.message)); };
+  // Footer: the share menu.
   const s = encodeURIComponent(SHARE_SUBJECT), b = encodeURIComponent(SHARE_BODY);
   $('shareGmail').href = `https://mail.google.com/mail/?view=cm&fs=1&su=${s}&body=${b}`;
   $('shareOutlook').href = `https://outlook.live.com/mail/0/deeplink/compose?subject=${s}&body=${b}`;
@@ -2690,17 +3190,19 @@ function wire() {
 }
 
 async function init() {
-  wire();
+  applyTabsPos(); applyStartPage();
+  wire(); wireSettings(); wireIdle();
   renderTypeGrid();
+  showTab(setting('startPage') ? 'start' : 'orgs', false);
   const d = new Date(Date.now() - 14 * 864e5); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   $('since').value = store.get('since', '') || d.toISOString().slice(0, 16);
   for (const m of store.get('selected', [])) if (m && m.type && m.fullName) S.selected.set(key(m), m);
-  renderSelection(); renderCurrentPkg(); onTestLevel();
-  loadHistory();
+  const lastPkg = store.get('pkg', '');
+  renderSelection(); renderCurrentPkg(); onTestLevel(); renderStart();
+  // The package that was under Validate & Deploy last time is there again, with its results.
+  loadHistory().then(() => { const p = S.packages.find(x => x.name === lastPkg && x.hasZip); if (p && !S.pkg) usePackage(p); });
   loadTemplates();
   if (await loadHealth()) await loadOrgs();
-  // Orgs remembered from last time: start on Find Metadata Changes.
-  showTab($('srcOrg').value && $('tgtOrg').value ? 'find' : 'orgs', false);
 }
 init();
 </script>

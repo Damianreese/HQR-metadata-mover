@@ -16,14 +16,52 @@ $Version = '1.1.0'
 $Root = $PSScriptRoot
 # Packages, templates and the log live in Documents\HQR Metadata Mover, outside the program folder, so they
 # survive upgrades and uninstalling. A copy run from a folder that already has packages\ keeps using that folder.
-if (-not $DataDir) {
-  $DataDir = if (Test-Path (Join-Path $Root 'packages')) { $Root } else { Join-Path ([Environment]::GetFolderPath('MyDocuments')) $AppName }
-}
-$PkgRoot = Join-Path $DataDir 'packages'
-$WorkDir = Join-Path $DataDir '.sf-workspace'
-$LogFile = Join-Path $DataDir 'server.log'
-$RunFile = Join-Path $DataDir 'running.json'
+# A different folder picked under Settings is remembered in $ConfigFile and used instead, unless -DataDir says otherwise.
+# A copy that keeps its packages in its own folder remembers it there, so it and an installed copy don't redirect each other.
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
+$ConfigFile = Join-Path (Join-Path $env:LOCALAPPDATA $AppName) 'settings.json'
+$OwnConfig = Join-Path $Root 'data-folder.json'
+$DataDirFixed = [bool]$DataDir
+$MissingDataDir = ''   # the picked folder, when it can't be used (an unplugged drive, say) and the usual one stands in
+$MissingWhy = ''
+$Stray = $null         # packages saved in the usual folder while the picked one was missing
+function Test-CanWrite([string]$Dir) {
+  $probe = Join-Path $Dir ('.write-test-' + [guid]::NewGuid().ToString('N'))
+  try { [IO.File]::WriteAllText($probe, 'x'); [IO.File]::Delete($probe); $true } catch { $false }
+}
+function Save-Config($Config) {
+  $null = [IO.Directory]::CreateDirectory((Split-Path $ConfigFile))
+  [IO.File]::WriteAllText($ConfigFile, (ConvertTo-Json -Compress -InputObject $Config), $Utf8)
+}
+if (-not $DataDir) {
+  $DataDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) $AppName
+  if ((Test-Path (Join-Path $Root 'packages')) -or (Test-Path -LiteralPath $OwnConfig)) { $DataDir = $Root; $ConfigFile = $OwnConfig }
+  $usual = $DataDir
+  $config = $null
+  if (Test-Path -LiteralPath $ConfigFile) { try { $config = [IO.File]::ReadAllText($ConfigFile, $Utf8) | ConvertFrom-Json } catch {} }
+  $picked = [string]$config.dataDir
+  if ($picked) {
+    if (-not (Test-Path -LiteralPath $picked -PathType Container)) { $MissingDataDir = $picked; $MissingWhy = 'missing' }
+    elseif (-not (Test-CanWrite $picked)) { $MissingDataDir = $picked; $MissingWhy = 'readonly' }
+    else { $DataDir = $picked }
+    $since = [string]$config.awaySince
+    if ($MissingDataDir -and -not $since) {
+      # Remembered, so packages saved in the usual folder from now on aren't forgotten when the picked one is back.
+      try { Save-Config @{ dataDir = $picked; awaySince = (Get-Date).ToUniversalTime().Ticks.ToString() } } catch {}
+    } elseif (-not $MissingDataDir -and $since -and $picked -ne $usual) {
+      $n = @(Get-ChildItem -LiteralPath (Join-Path $usual 'packages') -Directory -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTimeUtc.Ticks -ge [long]$since }).Count
+      if ($n) { $Stray = @{ dir = $usual; packages = $n } } else { try { Save-Config @{ dataDir = $picked } } catch {} }
+    }
+  }
+}
+function Set-DataPaths([string]$Dir) {
+  $script:DataDir = $Dir
+  $script:PkgRoot = Join-Path $Dir 'packages'
+  $script:WorkDir = Join-Path $Dir '.sf-workspace'
+  $script:LogFile = Join-Path $Dir 'server.log'
+  $script:RunFile = Join-Path $Dir 'running.json'
+}
+Set-DataPaths $DataDir
 # Random per-run token: the page gets it embedded, so other websites can't call this API.
 $Token = [guid]::NewGuid().ToString('N')
 $script:Sessions = @{}
@@ -128,13 +166,16 @@ if (Test-Path $RunFile) {
 }
 
 # sf commands run from a minimal project folder so every command works regardless of version.
-$null = New-Item -ItemType Directory -Force -Path $PkgRoot, (Join-Path $WorkDir 'force-app')
-try { (Get-Item $WorkDir -Force).Attributes += 'Hidden' } catch {}
-if (Test-Path $LogFile) { Move-Item $LogFile (Join-Path $DataDir 'server-previous.log') -Force }
-$projFile = Join-Path $WorkDir 'sfdx-project.json'
-if (-not (Test-Path $projFile)) {
-  [IO.File]::WriteAllText($projFile, '{"packageDirectories":[{"path":"force-app","default":true}],"sourceApiVersion":"60.0"}', $Utf8)
+function Initialize-DataDir {
+  $null = New-Item -ItemType Directory -Force -Path $PkgRoot, (Join-Path $WorkDir 'force-app')
+  try { (Get-Item $WorkDir -Force).Attributes += 'Hidden' } catch {}
+  if (Test-Path $LogFile) { try { Move-Item $LogFile (Join-Path $DataDir 'server-previous.log') -Force } catch {} }
+  $projFile = Join-Path $WorkDir 'sfdx-project.json'
+  if (-not (Test-Path $projFile)) {
+    [IO.File]::WriteAllText($projFile, '{"packageDirectories":[{"path":"force-app","default":true}],"sourceApiVersion":"60.0"}', $Utf8)
+  }
 }
+Initialize-DataDir
 
 # Also written to server.log, since the installed app runs without a console window.
 function Write-Log([string]$Msg, [string]$Color = 'Gray') {
@@ -155,7 +196,7 @@ function Find-Sf {
   foreach ($p in $candidates) { if ($p -and (Test-Path $p)) { return $p } }
   return $null
 }
-$SfPath = Find-Sf
+$SfPath = $null   # found by Connect-Sf
 
 # ---------- process + http helpers ----------
 
@@ -469,6 +510,134 @@ function Add-DeployLog([string]$Name, [string]$Line) {
   [IO.File]::AppendAllText($f, (($Line -replace "[\r\n]", ' ') + "`n"), $Utf8)
 }
 
+# ---------- where packages are saved ----------
+
+function Get-PackageCount([string]$Dir) {
+  $p = Join-Path $Dir 'packages'
+  if (-not (Test-Path -LiteralPath $p)) { return 0 }
+  @(Get-ChildItem -LiteralPath $p -Directory -Force).Count
+}
+$MovingName = '.packages-moving'   # what a copy is called until all of it has arrived
+# The folder to really use for a picked one. A folder that's new, empty, or already this app's is used as it is;
+# anything else (Documents, a whole drive) gets an "HQR Metadata Mover" folder inside it, so files don't get mixed up.
+function Resolve-NewDataDir([string]$Picked) {
+  $p = $Picked.Trim().Trim('"').Trim()
+  if ($p -notmatch '^([A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)') { throw 'Enter the full path of a folder, such as D:\Salesforce.' }
+  if ($p.Substring(2) -match '[\[\]*?<>|":`]') { throw 'That folder path has a character that can''t be used here: [ ] * ? < > | : or a quote.' }
+  $p = [IO.Path]::GetFullPath($p).TrimEnd('\')
+  if ($p -match '^[A-Za-z]:$') { $p += '\' }
+  if (Test-Path -LiteralPath $p -PathType Leaf) { throw 'That''s a file, not a folder.' }
+  if (Test-Path -LiteralPath $p) {
+    $ours = (Split-Path $p -Leaf) -eq $AppName -or
+      ((Test-Path -LiteralPath (Join-Path $p 'packages')) -and (Test-Path -LiteralPath (Join-Path $p '.sf-workspace'))) -or
+      (Test-Path -LiteralPath (Join-Path $p $MovingName))
+    if (-not $ours -and @(Get-ChildItem -LiteralPath $p -Force | Select-Object -First 1).Count) { $p = Join-Path $p $AppName }
+  }
+  $old = [IO.Path]::GetFullPath($DataDir).TrimEnd('\')
+  if ($p -eq $old -and $MissingDataDir) { return $p }   # keep the stand-in folder for good
+  if ($p -eq $old) { throw 'Your packages are already saved in that folder.' }
+  if ($p.StartsWith($old + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'That folder is inside the current one. Pick a folder somewhere else.' }
+  $p
+}
+function Copy-Tree([string]$From, [string]$To) {
+  # robocopy keeps the dates and copes with long paths. Exit codes below 8 are fine; the second pass only lists what's
+  # still different, so finding nothing left to copy shows that every file arrived.
+  $opts = '/E', '/COPY:DAT', '/DCOPY:T', '/FFT', '/XJ', '/R:1', '/W:1', '/NP', '/NFL', '/NDL', '/NJH', '/NJS'
+  $null = & robocopy.exe $From $To @opts
+  if ($LASTEXITCODE -ge 8) { throw 'Some files couldn''t be copied. Check that the new folder has enough free space.' }
+  $null = & robocopy.exe $From $To @opts /L
+  if ($LASTEXITCODE -ge 8 -or ($LASTEXITCODE -band 5)) { throw 'The copy didn''t match the original.' }
+}
+# Switches to another data folder, optionally moving the packages, rollback points and templates there first. Nothing
+# in the old folder is removed until all of it is in the new one and the new location is saved. If anything fails
+# before that, what was put in the new folder is taken out again and the old folder stays in use.
+# Returns $true when some of the old files couldn't be removed afterwards.
+function Move-DataDir([string]$New, [bool]$Move) {
+  $old = $DataDir
+  $oldPk = $PkgRoot
+  $newPk = Join-Path $New 'packages'
+  $moving = Join-Path $New $MovingName
+  $files = 'templates.json', 'templates.json.bak'
+  if ($Move) {
+    if ((Get-PackageCount $New) -or (Test-Path -LiteralPath (Join-Path $New 'templates.json'))) {
+      throw "$New already has packages or templates in it. Pick a different folder, or choose to use what's there."
+    }
+    $longest = (Get-ChildItem -LiteralPath $oldPk -Recurse -Force -File | ForEach-Object { $_.FullName.Length } | Measure-Object -Maximum).Maximum
+    if ($New.Length -gt $old.Length -and $longest + $New.Length - $old.Length -ge 259) {
+      throw 'That folder''s path is too long for some of the files in your packages. Pick one with a shorter path, such as D:\Salesforce.'
+    }
+  }
+  $made = -not (Test-Path -LiteralPath $New)
+  $renamed = $false; $copied = $false
+  try {
+    try { $null = [IO.Directory]::CreateDirectory($New) } catch {}
+    if (-not (Test-CanWrite $New)) { throw "HQR Metadata Mover can't save files in $New. Pick a different folder." }
+    if ($Move) {
+      if (Test-Path -LiteralPath $newPk) { [IO.Directory]::Delete($newPk) }   # empty: checked above
+      # On the same drive the whole folder can simply be renamed, unless something has a file in it open.
+      if ([IO.Path]::GetPathRoot($old) -eq [IO.Path]::GetPathRoot($New)) {
+        try { [IO.Directory]::Move($oldPk, $newPk); $renamed = $true } catch {}
+      }
+      if (-not $renamed) {
+        # Copied under another name first, so a copy cut short by a shutdown never looks like the real thing.
+        $copied = $true
+        if (Test-Path -LiteralPath $moving) { Remove-Item -LiteralPath $moving -Recurse -Force }
+        Copy-Tree $oldPk $moving
+        $lost = @(Get-ChildItem -LiteralPath $oldPk -Directory -Force | Where-Object { -not (Test-Path -LiteralPath (Join-Path $moving $_.Name)) } | ForEach-Object { $_.Name })
+        if ($lost.Count) { throw "These packages are links to other folders and can't be moved: $($lost -join ', ')." }
+        [IO.Directory]::Move($moving, $newPk)
+      }
+      foreach ($f in $files) {
+        $src = Join-Path $old $f
+        if (Test-Path -LiteralPath $src) { [IO.File]::Copy($src, (Join-Path $New $f), $true) }
+      }
+    }
+    Save-Config @{ dataDir = $New }
+  } catch {
+    $why = $_.Exception.Message
+    if ($renamed) { try { [IO.Directory]::Move($newPk, $oldPk) } catch { throw "$why Your packages are now in $newPk; move that folder back to $old." } }
+    if ($Move) {
+      if ($copied) { foreach ($p in $newPk, $moving) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue } } }
+      if ($renamed -or $copied) { foreach ($f in $files) { Remove-Item -LiteralPath (Join-Path $New $f) -Force -ErrorAction SilentlyContinue } }
+    }
+    if ($made) { try { [IO.Directory]::Delete($New) } catch {} }
+    throw "Your packages are still in $old. $why"
+  }
+
+  # From here the new folder is the one in use, whatever happens to the leftovers.
+  $oldRun = $RunFile; $oldWork = $WorkDir
+  Write-Log "Packages are now saved in $New"
+  Set-DataPaths $New
+  $script:MissingDataDir = ''
+  $script:Stray = $null
+  try {
+    Initialize-DataDir
+    [IO.File]::WriteAllText($RunFile, (ConvertTo-Json -Compress -InputObject @{ pid = $PID; port = $Port }), $Utf8)
+  } catch { Write-Log "Setting up ${New}: $($_.Exception.Message)" 'Yellow' }
+  Remove-Item -LiteralPath $oldRun -Force -ErrorAction SilentlyContinue
+  $left = $false
+  if ($Move) {
+    $gone = @($oldPk, $oldWork) + @($files + 'server.log', 'server-previous.log' | ForEach-Object { Join-Path $old $_ })
+    foreach ($p in $gone) {
+      if (Test-Path -LiteralPath $p) { try { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction Stop } catch { $left = $true; Write-Log "Could not remove ${p}: $($_.Exception.Message)" 'Yellow' } }
+    }
+    try { [IO.Directory]::Delete($old) } catch {}   # only when it's empty
+  }
+  $left
+}
+function Show-FolderPicker {
+  if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') { throw 'The folder picker isn''t available. Type the folder''s path instead.' }
+  Add-Type -AssemblyName System.Windows.Forms
+  # An invisible window that stays on top owns the picker, so it opens in front of the app window.
+  $owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false; FormBorderStyle = 'None'; Opacity = 0; StartPosition = 'CenterScreen'; Width = 1; Height = 1 }
+  $dlg = New-Object System.Windows.Forms.FolderBrowserDialog -Property @{ Description = 'Where should HQR Metadata Mover save your packages?'; ShowNewFolderButton = $true; SelectedPath = $DataDir }
+  try {
+    $owner.Show(); $owner.Activate()
+    if ($dlg.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { return $dlg.SelectedPath }
+    return ''
+  } finally { $dlg.Dispose(); $owner.Close(); $owner.Dispose() }
+}
+
 # ---------- responses ----------
 
 function Send-Response($Ctx, [int]$Code, [string]$Type, [string]$Text) {
@@ -486,6 +655,19 @@ function Send-Json($Ctx, $Obj, [int]$Code = 200) {
 }
 
 # ---------- routes ----------
+
+# How long since any open window was last used, in milliseconds (leaving one out, if asked). Windows check in every
+# 30 seconds, or every minute in the background; one not heard from for 3 minutes is closed.
+$script:Windows = @{}
+function Get-IdleMs([string]$Except) {
+  $now = Get-Date; $least = 1e12
+  foreach ($k in @($script:Windows.Keys)) {
+    $w = $script:Windows[$k]
+    if (($now - $w.seen).TotalMinutes -gt 3) { $script:Windows.Remove($k); continue }
+    if ($k -ne $Except) { $least = [math]::Min($least, ($now - $w.used).TotalMilliseconds) }
+  }
+  [math]::Max([double]0, [math]::Round($least))
+}
 
 function Handle-Request($Ctx) {
   $req = $Ctx.Request
@@ -519,7 +701,12 @@ function Handle-Request($Ctx) {
       $stale = (Get-Item (Join-Path $Root 'server.ps1')).LastWriteTime -gt $script:StartedAt
       # 'store' is true when this copy was installed from the Microsoft Store (Store apps live under WindowsApps).
       $store = $Root -like '*\WindowsApps\*'
-      Send-Json $Ctx @{ sf = [bool]$SfPath; sfPath = $SfPath; sfVersion = $script:SfVersion; packagesDir = $PkgRoot; dataDir = $DataDir; version = $Version; stale = $stale; store = $store }
+      # Not there at the start? Look again, so installing the Salesforce CLI doesn't need a restart.
+      if (-not $SfPath) { Connect-Sf }
+      Send-Json $Ctx @{
+        sf = [bool]$SfPath; sfPath = $SfPath; sfVersion = $script:SfVersion; packagesDir = $PkgRoot; dataDir = $DataDir; version = $Version; stale = $stale; store = $store
+        dataDirFixed = $DataDirFixed; missingDataDir = $MissingDataDir; missingWhy = $MissingWhy; stray = $Stray; pickFolder = $true
+      }
       return
     }
     '/api/orgs' {
@@ -582,7 +769,7 @@ function Handle-Request($Ctx) {
       $org = Assert-Org $b.org
       $ver = Assert-Version $b.apiVersion
       $qs = foreach ($q in $b.queries) {
-        $t = Assert-Match $q.type '^[A-Za-z]{2,80}$' 'metadata type'
+        $t = Assert-Match $q.type '^[A-Za-z][A-Za-z0-9]{1,79}$' 'metadata type'
         $folder = ''
         if ($q.folder) { $folder = '<met:folder>' + [Security.SecurityElement]::Escape([string]$q.folder) + '</met:folder>' }
         "<met:queries>$folder<met:type>$t</met:type></met:queries>"
@@ -785,13 +972,42 @@ function Handle-Request($Ctx) {
     '/api/open' {
       $dir = $DataDir
       if ($b.pkg) { $dir = Join-Path $PkgRoot (Assert-PkgName $b.pkg) }
+      if ($b.stray -and $Stray) { $dir = Join-Path $Stray.dir 'packages' }
       if (-not (Test-Path $dir)) { $dir = $PkgRoot }
       Start-Process explorer.exe $dir
       Send-Json $Ctx @{ ok = $true }
       return
     }
+    '/api/pickfolder' {
+      Send-Json $Ctx @{ path = [string](Show-FolderPicker) }
+      return
+    }
+    '/api/datadir' {
+      # check: what would happen, for the page to confirm. Otherwise switches to the folder, moving the packages if asked.
+      if ($DataDirFixed) { throw 'This copy was started with a set folder (-DataDir), so it can''t be changed here.' }
+      if ($b.strayDone) {
+        if ($Stray) { Save-Config @{ dataDir = $DataDir }; $script:Stray = $null }
+        Send-Json $Ctx @{ ok = $true }; return
+      }
+      $new = Resolve-NewDataDir ([string]$b.path)
+      if ($new -eq [IO.Path]::GetFullPath($DataDir).TrimEnd('\')) {
+        if (-not $b.check) { Save-Config @{ dataDir = $DataDir }; $script:MissingDataDir = '' }
+        Send-Json $Ctx @{ ok = $true; same = $true; dir = $DataDir }; return
+      }
+      if ($b.check) {
+        $there = (Get-PackageCount $new)
+        Send-Json $Ctx @{ dir = $new; current = $DataDir; packages = (Get-PackageCount $DataDir); there = $there; taken = ([bool]$there -or (Test-Path -LiteralPath (Join-Path $new 'templates.json'))) }
+        return
+      }
+      $left = Move-DataDir $new ([bool]$b.move)
+      Send-Json $Ctx @{ ok = $true; dir = $DataDir; leftovers = [bool]$left }
+      return
+    }
     '/api/ping' {
-      Send-Json $Ctx @{ ok = $true }
+      # Each open window says how long it's been unused, and hears how long the app has been, counting all of them.
+      if ($b.gone) { $script:Windows.Remove([string]$b.id) }
+      elseif ($b.id) { $script:Windows[[string]$b.id] = @{ seen = Get-Date; used = (Get-Date).AddMilliseconds(-[double]$b.idle) } }
+      Send-Json $Ctx @{ ok = $true; idle = (Get-IdleMs '') }
       return
     }
     '/api/openurl' {
@@ -808,6 +1024,11 @@ function Handle-Request($Ctx) {
       return
     }
     '/api/shutdown' {
+      # idleLimit: a window that hasn't been used for that long asks to stop. Not if another one has been.
+      if ($b.idleLimit) {
+        $idle = Get-IdleMs ([string]$b.id)
+        if ($idle -lt [double]$b.idleLimit) { Send-Json $Ctx @{ ok = $false; idle = $idle }; return }
+      }
       Send-Json $Ctx @{ ok = $true }
       $script:Running = $false
       return
@@ -819,10 +1040,14 @@ function Handle-Request($Ctx) {
 # ---------- start ----------
 
 $script:SfVersion = ''
-if ($SfPath) {
+function Connect-Sf {
+  $script:SfPath = Find-Sf
+  if (-not $SfPath) { return }
   try { $script:SfVersion = ((Invoke-Sf @('--version') 120).Out).Trim() } catch {}
   Write-Log "Salesforce CLI: $($script:SfVersion)" 'Green'
-} else {
+}
+Connect-Sf
+if (-not $SfPath) {
   Write-Log 'Salesforce CLI (sf) not found. Install it from https://developer.salesforce.com/tools/salesforcecli' 'Yellow'
 }
 
@@ -844,6 +1069,7 @@ $url = "http://localhost:$Port/"
 [IO.File]::WriteAllText($RunFile, (ConvertTo-Json -Compress -InputObject @{ pid = $PID; port = $Port }), $Utf8)
 Write-Log "$AppName $Version is running at $url  (Ctrl+C or the Stop Server button to quit)" 'Green'
 Write-Log "Packages are saved in $PkgRoot"
+if ($MissingDataDir) { Write-Log "The folder picked under Settings can't be found: $MissingDataDir" 'Yellow' }
 Open-AppWindow $url
 
 # The page checks in every minute. When nothing has called for this long (its window was closed), the server

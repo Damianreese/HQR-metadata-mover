@@ -33,13 +33,57 @@ const NoBrowser = argv.includes('--no-browser');
 const Demo = argv.includes('--demo');
 const IdleMinutes = parseInt(argVal('--idle-minutes', '10'), 10) || 10;
 let DataDir = argVal('--data-dir', '');
-if (!DataDir) {
-  DataDir = fs.existsSync(path.join(Root, 'packages')) ? Root : path.join(os.homedir(), 'Documents', AppName);
+// A different folder picked under Settings is remembered in ConfigFile and used, unless --data-dir says otherwise.
+// A copy that keeps its packages in its own folder remembers it there, so it and an installed copy don't redirect each other.
+let ConfigFile = path.join(IS_WIN ? process.env.LOCALAPPDATA || os.homedir()
+  : IS_MAC ? path.join(os.homedir(), 'Library', 'Application Support')
+  : process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), AppName, 'settings.json');
+const DataDirFixed = !!DataDir;
+const OwnConfig = path.join(Root, 'data-folder.json');
+let MissingDataDir = '';   // the picked folder, when it can't be used (an unplugged drive, say) and the usual one stands in
+let MissingWhy = '';
+let Stray = null;          // packages saved in the usual folder while the picked one was missing
+function canWrite(dir) {
+  const probe = path.join(dir, '.write-test-' + crypto.randomBytes(8).toString('hex'));
+  try { fs.writeFileSync(probe, 'x'); fs.unlinkSync(probe); return true; } catch { return false; }
 }
-const PkgRoot = path.join(DataDir, 'packages');
-const WorkDir = path.join(DataDir, '.sf-workspace');
-const LogFile = path.join(DataDir, 'server.log');
-const RunFile = path.join(DataDir, 'running.json');
+function saveConfig(config) {
+  fs.mkdirSync(path.dirname(ConfigFile), { recursive: true });
+  fs.writeFileSync(ConfigFile, JSON.stringify(config), 'utf8');
+}
+if (!DataDir) {
+  DataDir = path.join(os.homedir(), 'Documents', AppName);
+  if (fs.existsSync(path.join(Root, 'packages')) || fs.existsSync(OwnConfig)) { DataDir = Root; ConfigFile = OwnConfig; }
+  const usual = DataDir;
+  let config = {};
+  try { config = JSON.parse(fs.readFileSync(ConfigFile, 'utf8')) || {}; } catch {}
+  const picked = String(config.dataDir || '');
+  if (picked) {
+    let found = false;
+    try { found = fs.statSync(picked).isDirectory(); } catch {}
+    if (!found) { MissingDataDir = picked; MissingWhy = 'missing'; }
+    else if (!canWrite(picked)) { MissingDataDir = picked; MissingWhy = 'readonly'; }
+    else DataDir = picked;
+    if (MissingDataDir && !config.awaySince) {
+      // Remembered, so packages saved in the usual folder from now on aren't forgotten when the picked one is back.
+      try { saveConfig({ dataDir: picked, awaySince: Date.now() }); } catch {}
+    } else if (!MissingDataDir && config.awaySince && picked !== usual) {
+      let n = 0;
+      try { n = fs.readdirSync(path.join(usual, 'packages'), { withFileTypes: true }).filter((e) => e.isDirectory() && fs.statSync(path.join(usual, 'packages', e.name)).mtimeMs >= config.awaySince).length; } catch {}
+      if (n) Stray = { dir: usual, packages: n }; else { try { saveConfig({ dataDir: picked }); } catch {} }
+    }
+  }
+}
+let PkgRoot, WorkDir, LogFile, RunFile;
+function setDataPaths(dir) {
+  DataDir = dir;
+  PkgRoot = path.join(dir, 'packages');
+  WorkDir = path.join(dir, '.sf-workspace');
+  LogFile = path.join(dir, 'server.log');
+  RunFile = path.join(dir, 'running.json');
+}
+setDataPaths(DataDir);
+let sfActive = 0;   // sf commands running right now
 // Random per-run token: the page gets it embedded, so other websites can't call this API.
 const Token = crypto.randomBytes(16).toString('hex');
 const Sessions = new Map();
@@ -137,6 +181,9 @@ function invokeSf(sfArgs, timeoutSec = 1800) {
     } else {
       child = spawn(SfPath, sfArgs, opts);
     }
+    sfActive++;
+    child.once('close', () => { sfActive--; });
+    child.once('error', () => { if (child.pid === undefined) sfActive--; });
     let out = '', err = '', done = false;
     const timer = setTimeout(() => {
       if (done) return;
@@ -398,6 +445,107 @@ function addDeployLog(name, line) {
   fs.appendFileSync(path.join(PkgRoot, name, 'deploys.jsonl'), String(line).replace(/[\r\n]/g, ' ') + '\n', 'utf8');
 }
 
+// ---------- where packages are saved ----------
+function initDataDir() {
+  mkdirp(PkgRoot);
+  mkdirp(path.join(WorkDir, 'force-app'));
+  if (exists(LogFile)) { try { fs.renameSync(LogFile, path.join(DataDir, 'server-previous.log')); } catch {} }
+  const projFile = path.join(WorkDir, 'sfdx-project.json');
+  if (!exists(projFile)) writeText(projFile, '{"packageDirectories":[{"path":"force-app","default":true}],"sourceApiVersion":"60.0"}');
+}
+const MovingName = '.packages-moving';   // what a copy is called until all of it has arrived
+const packageCount = (dir) => listDirs(path.join(dir, 'packages')).length;
+const samePath = (p) => (IS_WIN || IS_MAC ? p.toLowerCase() : p);
+// The folder to really use for a picked one. A folder that's new, empty, or already this app's is used as it is;
+// anything else (Documents, a whole drive) gets an "HQR Metadata Mover" folder inside it, so files don't get mixed up.
+function resolveNewDataDir(picked) {
+  let p = String(picked || '').trim().replace(/^"|"$/g, '').trim();
+  if (/^~(?=\/|$)/.test(p)) p = os.homedir() + p.slice(1);
+  if (!path.isAbsolute(p) || (IS_WIN && !/^([a-z]:\\|\\\\[^\\]+\\[^\\]+)/i.test(p))) throw new Error('Enter the full path of a folder, such as ' + (IS_WIN ? 'D:\\Salesforce.' : '/Users/you/Salesforce.'));
+  p = path.resolve(p);
+  if (exists(p)) {
+    if (!fs.statSync(p).isDirectory()) throw new Error("That's a file, not a folder.");
+    const ours = path.basename(p) === AppName || (exists(path.join(p, 'packages')) && exists(path.join(p, '.sf-workspace'))) || exists(path.join(p, MovingName));
+    if (!ours && fs.readdirSync(p).some((n) => n !== '.DS_Store')) p = path.join(p, AppName);
+  }
+  const old = path.resolve(DataDir);
+  if (samePath(p) === samePath(old) && MissingDataDir) return p;   // keep the stand-in folder for good
+  if (samePath(p) === samePath(old)) throw new Error('Your packages are already saved in that folder.');
+  if (samePath(p).startsWith(samePath(old) + path.sep)) throw new Error('That folder is inside the current one. Pick a folder somewhere else.');
+  return p;
+}
+function copyTree(from, to) {
+  fs.cpSync(from, to, { recursive: true, preserveTimestamps: true });
+  const list = (d) => walk(d).map((f) => path.relative(d, f) + '|' + fs.statSync(f).size).sort().join('\n');
+  if (list(from) !== list(to)) throw new Error("The copy didn't match the original.");
+}
+// Switches to another data folder, optionally moving the packages, rollback points and templates there first. Nothing
+// in the old folder is removed until all of it is in the new one and the new location is saved. If anything fails
+// before that, what was put in the new folder is taken out again and the old folder stays in use.
+// Returns true when some of the old files couldn't be removed afterwards.
+function moveDataDir(next, move) {
+  const old = DataDir, oldPk = PkgRoot, oldRun = RunFile, oldWork = WorkDir;
+  const nextPk = path.join(next, 'packages'), moving = path.join(next, MovingName);
+  const files = ['templates.json', 'templates.json.bak'];
+  if (move && (packageCount(next) || exists(path.join(next, 'templates.json')))) {
+    throw new Error(`${next} already has packages or templates in it. Pick a different folder, or choose to use what's there.`);
+  }
+  const made = !exists(next);
+  let renamed = false, copied = false;
+  try {
+    try { mkdirp(next); } catch {}
+    if (!canWrite(next)) throw new Error(`HQR Metadata Mover can't save files in ${next}. Pick a different folder.`);
+    if (move) {
+      if (exists(nextPk)) { rmrf(path.join(nextPk, '.DS_Store')); fs.rmdirSync(nextPk); }   // empty: checked above
+      // On the same drive the whole folder can simply be renamed.
+      try { fs.renameSync(oldPk, nextPk); renamed = true; } catch {
+        // Copied under another name first, so a copy cut short by a shutdown never looks like the real thing.
+        copied = true;
+        rmrf(moving);
+        copyTree(oldPk, moving);
+        fs.renameSync(moving, nextPk);
+      }
+      for (const f of files) if (exists(path.join(old, f))) fs.copyFileSync(path.join(old, f), path.join(next, f));
+    }
+    saveConfig({ dataDir: next });
+  } catch (e) {
+    if (renamed) { try { fs.renameSync(nextPk, oldPk); } catch { throw new Error(`${e.message} Your packages are now in ${nextPk}; move that folder back to ${old}.`); } }
+    if (copied) for (const p of [nextPk, moving]) { try { rmrf(p); } catch {} }
+    if (renamed || copied) for (const f of files) { try { rmrf(path.join(next, f)); } catch {} }
+    if (made) { try { fs.rmdirSync(next); } catch {} }
+    throw new Error(`Your packages are still in ${old}. ${e.message}`);
+  }
+  // From here the new folder is the one in use, whatever happens to the leftovers.
+  log('Packages are now saved in ' + next);
+  setDataPaths(next);
+  MissingDataDir = '';
+  Stray = null;
+  try {
+    initDataDir();
+    writeText(RunFile, JSON.stringify({ pid: process.pid, port: Port }));
+  } catch (e) { log(`Setting up ${next}: ${e.message}`); }
+  try { rmrf(oldRun); } catch {}
+  let left = false;
+  if (move) {
+    for (const p of [oldPk, oldWork, ...[...files, 'server.log', 'server-previous.log'].map((f) => path.join(old, f))]) {
+      try { rmrf(p); } catch (e) { left = true; log(`Could not remove ${p}: ${e.message}`); }
+    }
+    try { fs.rmdirSync(old); } catch {}   // only when it's empty
+  }
+  return left;
+}
+// The Mac's own folder picker. Resolves to '' when it's cancelled.
+function pickFolder() {
+  if (!IS_MAC) return Promise.reject(new Error("The folder picker isn't available. Type the folder's path instead."));
+  return new Promise((resolve) => {
+    const c = spawn('osascript', ['-e', 'POSIX path of (choose folder with prompt "Where should HQR Metadata Mover save your packages?")']);
+    let out = '';
+    c.stdout.setEncoding('utf8').on('data', (d) => { out += d; });
+    c.on('error', () => resolve(''));
+    c.on('close', () => resolve(out.trim()));
+  });
+}
+
 // ---------- opening windows and links ----------
 function detached(cmd, args) {
   try {
@@ -468,6 +616,18 @@ function readBody(req) {
 // ---------- routes ----------
 let running = true;
 let lastSeen = Date.now();
+// How long since any open window was last used, in milliseconds (leaving one out, if asked). Windows check in every
+// 30 seconds, or every minute in the background; one not heard from for 3 minutes is closed.
+const Windows = new Map();
+function idleMs(except) {
+  const now = Date.now();
+  let least = 1e12;
+  for (const [k, w] of Windows) {
+    if (now - w.seen > 180000) { Windows.delete(k); continue; }
+    if (k !== except) least = Math.min(least, now - w.used);
+  }
+  return Math.max(0, least);
+}
 
 async function handleRequest(req, res) {
   const url = new URL(req.url, 'http://localhost');
@@ -490,7 +650,10 @@ async function handleRequest(req, res) {
   switch (p) {
     case '/api/health': {
       const stale = fs.statSync(fileURLToPath(import.meta.url)).mtimeMs > StartedAt;
-      sendJson(res, { sf: !!SfPath, sfPath: SfPath, sfVersion: SfVersion, packagesDir: PkgRoot, dataDir: DataDir, version: Version, stale });
+      // Not there at the start? Look again, so installing the Salesforce CLI doesn't need a restart.
+      if (!SfPath) await connectSf();
+      sendJson(res, { sf: !!SfPath, sfPath: SfPath, sfVersion: SfVersion, packagesDir: PkgRoot, dataDir: DataDir, version: Version, stale,
+        dataDirFixed: DataDirFixed, missingDataDir: MissingDataDir, missingWhy: MissingWhy, stray: Stray, pickFolder: IS_MAC });
       return;
     }
     case '/api/orgs': {
@@ -552,7 +715,7 @@ async function handleRequest(req, res) {
       const org = assertOrg(b.org);
       const ver = assertVersion(b.apiVersion);
       const qs = (b.queries || []).map((q) => {
-        const t = assertMatch(q.type, /^[A-Za-z]{2,80}$/, 'metadata type');
+        const t = assertMatch(q.type, /^[A-Za-z][A-Za-z0-9]{1,79}$/, 'metadata type');
         const folder = q.folder ? '<met:folder>' + xmlEscape(String(q.folder)) + '</met:folder>' : '';
         return `<met:queries>${folder}<met:type>${t}</met:type></met:queries>`;
       });
@@ -751,13 +914,44 @@ async function handleRequest(req, res) {
     case '/api/open': {
       let dir = DataDir;
       if (b.pkg) dir = path.join(PkgRoot, assertPkgName(b.pkg));
+      if (b.stray && Stray) dir = path.join(Stray.dir, 'packages');
       if (!exists(dir)) dir = PkgRoot;
       openFolder(dir);
       sendJson(res, { ok: true });
       return;
     }
+    case '/api/pickfolder':
+      sendJson(res, { path: await pickFolder() });
+      return;
+    case '/api/datadir': {
+      // check: what would happen, for the page to confirm. Otherwise switches to the folder, moving the packages if asked.
+      if (DataDirFixed) throw new Error("This copy was started with a set folder (--data-dir), so it can't be changed here.");
+      if (b.strayDone) {
+        if (Stray) { saveConfig({ dataDir: DataDir }); Stray = null; }
+        sendJson(res, { ok: true });
+        return;
+      }
+      const next = resolveNewDataDir(b.path);
+      if (samePath(next) === samePath(path.resolve(DataDir))) {
+        if (!b.check) { saveConfig({ dataDir: DataDir }); MissingDataDir = ''; }
+        sendJson(res, { ok: true, same: true, dir: DataDir });
+        return;
+      }
+      if (b.check) {
+        const there = packageCount(next);
+        sendJson(res, { dir: next, current: DataDir, packages: packageCount(DataDir), there, taken: !!there || exists(path.join(next, 'templates.json')) });
+        return;
+      }
+      if (sfActive) throw new Error('The Salesforce CLI is busy. Try again when it finishes.');
+      const leftovers = moveDataDir(next, !!b.move);
+      sendJson(res, { ok: true, dir: DataDir, leftovers });
+      return;
+    }
     case '/api/ping':
-      sendJson(res, { ok: true });
+      // Each open window says how long it's been unused, and hears how long the app has been, counting all of them.
+      if (b.gone) Windows.delete(String(b.id));
+      else if (b.id) Windows.set(String(b.id), { seen: Date.now(), used: Date.now() - (Number(b.idle) || 0) });
+      sendJson(res, { ok: true, idle: idleMs('') });
       return;
     case '/api/openurl': {
       // Links open in the person's normal browser, where they're signed in to Salesforce, not in the app window.
@@ -767,6 +961,8 @@ async function handleRequest(req, res) {
       return;
     }
     case '/api/shutdown':
+      // idleLimit: a window that hasn't been used for that long asks to stop. Not if another one has been.
+      if (b.idleLimit && idleMs(String(b.id)) < b.idleLimit) { sendJson(res, { ok: false, idle: idleMs(String(b.id)) }); return; }
       sendJson(res, { ok: true });
       running = false;
       return;
@@ -776,12 +972,14 @@ async function handleRequest(req, res) {
 }
 
 // ---------- start ----------
+async function connectSf() {
+  SfPath = findSf();
+  if (!SfPath) return;
+  try { SfVersion = (await invokeSf(['--version'], 120)).out.trim(); } catch {}
+  log('Salesforce CLI: ' + SfVersion);
+}
 async function main() {
-  mkdirp(PkgRoot);
-  mkdirp(path.join(WorkDir, 'force-app'));
-  if (exists(LogFile)) { try { fs.renameSync(LogFile, path.join(DataDir, 'server-previous.log')); } catch {} }
-  const projFile = path.join(WorkDir, 'sfdx-project.json');
-  if (!exists(projFile)) writeText(projFile, '{"packageDirectories":[{"path":"force-app","default":true}],"sourceApiVersion":"60.0"}');
+  initDataDir();
 
   // Already running (e.g. the shortcut was clicked again)? Open that copy instead of starting a second one.
   if (exists(RunFile)) {
@@ -792,11 +990,8 @@ async function main() {
     } catch {}
   }
 
-  SfPath = findSf();
-  if (SfPath) {
-    try { SfVersion = (await invokeSf(['--version'], 120)).out.trim(); } catch {}
-    log('Salesforce CLI: ' + SfVersion);
-  } else {
+  await connectSf();
+  if (!SfPath) {
     log('Salesforce CLI (sf) not found. Install it from https://developer.salesforce.com/tools/salesforcecli');
   }
 
@@ -821,6 +1016,7 @@ async function main() {
   writeText(RunFile, JSON.stringify({ pid: process.pid, port: Port }));
   log(`${AppName} ${Version} is running at ${url}  (Ctrl+C or the Stop Server button to quit)`);
   log('Packages are saved in ' + PkgRoot);
+  if (MissingDataDir) log("The folder picked under Settings can't be found: " + MissingDataDir);
   openAppWindow(url);
 
   // The page checks in every minute. When nothing has called for this long (its window was closed), the server

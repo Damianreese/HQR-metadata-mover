@@ -21,7 +21,7 @@ To do its job, HQR Metadata Mover works with the following information **locally
   who last changed it and when, so it can show them in the app.
 - **Packages, backups and history.** It saves the packages you build, the backups it takes before each
   deploy (for rollback), the results of your deploys and your templates in your Documents folder
-  (`HQR Metadata Mover`). These are copies of your orgs' metadata, so keep that folder as private as the
+  (`HQR Metadata Mover`), or in a folder you pick under Settings. These are copies of your orgs' metadata, so keep that folder as private as the
   orgs themselves. If your Documents folder is backed up (for example by OneDrive), these files are
   backed up with it.
 - **A log file** (`server.log` in the same folder) that records what the app did, to help you or us
@@ -55,7 +55,7 @@ for you to paste) with a link to our website. We don't see who you share with.
 ## Removing your data
 
 Uninstalling HQR Metadata Mover removes the app and its window profile. Your packages, backups and log
-in `Documents\HQR Metadata Mover` stay until you delete that folder, and your Salesforce CLI logins
+in `Documents\HQR Metadata Mover` (or the folder you picked) stay until you delete that folder, and your Salesforce CLI logins
 stay until you log out of them in the Salesforce CLI.
 
 ## Children

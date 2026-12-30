@@ -2,6 +2,7 @@
 packages/
 templates.json
 templates.json.bak
+data-folder.json
 
 # Recreated by the tool on first run.
 .sf-workspace/

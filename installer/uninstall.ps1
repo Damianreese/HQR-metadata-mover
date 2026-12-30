@@ -9,7 +9,7 @@ $InstallDir = (Resolve-Path $InstallDir).Path.TrimEnd('\')
 Add-Type -AssemblyName PresentationFramework
 
 $answer = [System.Windows.MessageBox]::Show(
-    "Remove HQR Metadata Mover from this PC?`n`nThis stops it and removes the app and its shortcuts. Your packages, backups and templates in Documents\HQR Metadata Mover are kept, and so are your Salesforce CLI org logins.",
+    "Remove HQR Metadata Mover from this PC?`n`nThis stops it and removes the app and its shortcuts. Your packages, backups and templates are kept (in Documents\HQR Metadata Mover, or the folder you picked under Settings), and so are your Salesforce CLI org logins.",
     "Uninstall $AppName", 'YesNo', 'Question')
 if ($answer -ne 'Yes') { return }
 

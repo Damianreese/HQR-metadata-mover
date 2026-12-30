@@ -49,20 +49,24 @@ you (or your IT department) can read before running it.
 
 ## Using it
 
-The steps are tabs along the top. The Source and Target you picked show above them on every tab. In a narrow window
-the tabs switch to short names (Orgs, Find, Choose…); hover over one for its full name. To fit more on a small
+The app opens on the **Start** tab: what it does, whether the Salesforce CLI is installed, and which orgs are connected.
+The steps are the numbered tabs after it. The Source and Target you picked show above them on every tab. The app stays on
+a tab until you click **Continue**, so there's time to read the results. In a narrow window the tabs switch to short names
+(Orgs, Find, Choose…); hover over one for its full name. To fit more on a small
 screen, zoom the page out with **Ctrl + minus** (**⌘ + minus** on a Mac) or Ctrl + mouse wheel, and back with **Ctrl + 0**.
 
 1. **Connect Salesforce Orgs.** Pick the source (where you made changes) and the target. **Connect an Org…** logs in to a new one through
    the Salesforce login page. Each org is labeled Sandbox, Developer Edition or **PRODUCTION**. **Rename** gives an org a
    friendlier nickname.
-2. **Find Metadata Changes.** Tick the types to look for and click **Scan Orgs**.
+2. **Find Metadata Changes.** Tick the types to look for and click **Scan Orgs**. **Extra Types** takes any other
+   metadata type by its API name.
 3. **Choose Components.** Tick the components to move. Narrow the list with **Filter Results**. Each row has a **Target Status**: **Not in Target**, **Source Newer**, **In Sync** or **Target Newer**. **Target Newer** means someone
    changed that component in the target after your change, and deploying would overwrite it. Under **Experience Sites
-   Found in Scan**, each button adds a whole site. Add the site's flows, profiles and other pieces yourself.
+   Found**, each button adds a whole site. Add the site's flows, profiles and other pieces yourself.
 4. **Build Package.** Check the selection, name the package and click **Build Package from Source**. Anything the scan didn't
-   list can be added by hand as `Type: Name`.
-5. **Validate & Deploy.**
+   list can be added under **Add by Hand** as `Type: Name`.
+5. **Validate & Deploy.** The package you just built is picked already, with its results so far for each org. The list has
+   your other saved packages too.
    - **Validate** checks the deploy without changing anything. With tests, a passed validation enables **Quick Deploy**
      for 10 days.
    - **Deploy** makes the changes. Production deploys ask you to type `DEPLOY`.
@@ -72,18 +76,33 @@ screen, zoom the page out with **Ctrl + minus** (**⌘ + minus** on a Mac) or Ct
      trigger in the package needs 75% coverage from the tests you pick.
    - Always validate against production before deploying there.
 
-Finished steps shrink to a one-line summary. Click one to open it again.
-
-**Package History** lists every package you built and how each deploy went. To move a package to the next org, pick
+**Package History** lists every package you built and how each deploy went. The newest is open, and the others show their
+name and results until you click one. To move a package to the next org, pick
 that org as the target under Connect Salesforce Orgs, click **Use for Deploy** on the package, then Validate and Deploy. **Archive** hides
 packages you won't reuse, and **Delete** removes one for good.
 
 **When you're done,** close the window. HQR Metadata Mover stops by itself 10 minutes later, or right away if you click
-**Stop Server** first. Deployments you started keep going in Salesforce either way. Clicking the shortcut while it's
+**Stop Server** first. If you leave the window open, it stops after 2 hours without use: for the last 30 minutes the button
+shows **Server Stopping in…**, and any click or key keeps it running. It never stops during a scan, build or deploy, and
+the components you picked are kept. Deployments you started keep going in Salesforce either way. Clicking the shortcut while it's
 running brings its window back to the front.
 
 Links, such as **View in Setup**, open in your usual browser, where you're signed in to Salesforce. Connecting an org
 also opens the Salesforce login page there.
+
+### Settings
+
+Settings are on the **Start** tab. Turn off **Show the Start page when the app opens** and that tab becomes **Settings**, moves to
+the end, and the app opens on Connect Salesforce Orgs.
+
+- **Appearance:** light, dark, or whatever Windows is set to.
+- **Tabs:** on top or on the left.
+- **Go to the next tab automatically** after a scan or build finishes. It's off to start with. A build with warnings always
+  stays put so you can read them.
+- **Stop the server when it hasn't been used for** 1, 2, 4 or 8 hours, or never.
+- **Saved packages folder:** see [Your files](#your-files).
+
+**Good to Know,** below the settings, explains the Target Status values, rollback, Experience Cloud sites and more.
 
 ### Sandbox Refresh Report
 
@@ -92,8 +111,8 @@ A refresh replaces everything in a sandbox with a copy of the org it was made fr
 
 1. Under **Connect Salesforce Orgs**, pick the sandbox that's going to be refreshed as the **Source** and the org it's refreshed from as the
    **Target**. Under **Find Metadata Changes**, tick the types to check under **Metadata Types to Scan**.
-2. Open the **Sandbox Refresh Report** tab (with a sandbox and production picked, **Skip to Sandbox Refresh Report**
-   on the first tab goes straight there). It reads the date of the sandbox's last refresh from the Target. If it can't
+2. Open the **Sandbox Refresh** tab (with a sandbox and production picked, **Skip to Sandbox Refresh**
+   on Connect Salesforce Orgs goes straight there). It reads the date of the sandbox's last refresh from the Target. If it can't
    (your login there may not be allowed to see sandboxes, or the sandbox was copied from a different org), enter the
    date yourself: Setup › Sandboxes in production shows it.
 3. Click **Run Report**. Each component changed in the sandbox since that date goes in one of four groups:
@@ -169,14 +188,22 @@ existed and removes what the deploy added.
 
 ## Your files
 
-Packages, rollback points, deploy history and templates are saved in `Documents\HQR Metadata Mover`. The link at the
-bottom of the app opens that folder. These are copies of your orgs' metadata, so keep them as private as the orgs
+Packages, rollback points, deploy history and templates are saved in `Documents\HQR Metadata Mover`. **Open Folder** under
+Settings opens it.
+
+**Change…** next to it picks a different folder. You can move everything there, or leave what you have and start with
+whatever is in the new folder, such as packages from before. A move removes the old copies only after everything has
+arrived, and if anything goes wrong your packages stay where they were. If the folder you pick already has other files in it, the app makes an
+`HQR Metadata Mover` folder inside it. If the app opens on the
+usual folder after a reinstall, pick yours again and choose to leave your packages where they are.
+
+These are copies of your orgs' metadata, so keep them as private as the orgs
 themselves. If OneDrive backs up your Documents folder, they're backed up too.
 
 ## Uninstall
 
 Open **Settings > Apps > Installed apps**, find **HQR Metadata Mover**, and choose **Uninstall**.
-Your packages in `Documents\HQR Metadata Mover` and your Salesforce CLI logins are kept. Delete that folder too if you
+Your packages in `Documents\HQR Metadata Mover` (or the folder you picked) and your Salesforce CLI logins are kept. Delete that folder too if you
 don't need it.
 
 ## Privacy
@@ -187,8 +214,8 @@ this PC can reach (`localhost`), protected by a key that changes every time it s
 
 ## Feedback and problems
 
-When something goes wrong, send us what you clicked, the text of the **Activity Log** (bottom of the app), and the file
-`Documents\HQR Metadata Mover\server.log`. Ideas and annoyances are just as welcome.
+When something goes wrong, send us what you clicked, the text of the **Activity Log** (under History), and the file
+`server.log` in your saved packages folder. Ideas and annoyances are just as welcome.
 
 ## For the curious
 
